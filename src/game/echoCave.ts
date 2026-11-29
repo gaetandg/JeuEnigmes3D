@@ -29,8 +29,8 @@ export interface EchoHost {
   isSolved(id: string): boolean;
   /** une énigme de la grotte résolue : la fête habituelle (étincelles, son) */
   celebrate(view: PuzzleView): void;
-  /** une nouvelle énigme se forme */
-  chime(): void;
+  /** une nouvelle énigme se forme (étincelles, son) */
+  chime(view: PuzzleView): void;
   /** sauvegarder (une taille choisie, un compte qui monte) */
   persist(): void;
 }
@@ -68,6 +68,8 @@ export class EchoCave {
   /** alcôves dont l'énigme est résolue et qui attendent la suivante (instant prévu) */
   private renew = new Map<EchoLang, number>();
   private dwell: { kind: EchoLang; tier: number; t: number } | null = null;
+  /** combien d'énigmes se sont déjà formées dans chaque alcôve (tests) */
+  readonly gens = new Map<EchoLang, number>();
   private time = 0;
 
   constructor(private readonly host: EchoHost, readonly save: EchoSave, colliders: Colliders) {
@@ -142,9 +144,10 @@ export class EchoCave {
     const view = this.build(result);
     if (!view) return;
     this.views.set(kind, view);
+    this.gens.set(kind, (this.gens.get(kind) ?? 0) + 1);
     this.host.addView(view);
     view.setPowered(true);
-    this.host.chime();
+    this.host.chime(view);
   }
 
   private drop(kind: EchoLang): void {
@@ -191,9 +194,11 @@ export class EchoCave {
     this.renew.set(m.kind, this.time + NEXT_AFTER);
   }
 
-  /** Choisir une taille : la nouvelle énigme se forme aussitôt. */
-  setTier(kind: EchoLang, tier: Tier): void {
-    if (this.tierOf(kind) === tier && this.views.has(kind)) return;
+  /**
+   * Une pierre de taille : une NOUVELLE énigme de cette taille se forme, toujours (même si c'est
+   * déjà la taille choisie : c'est ainsi qu'on en demande une autre quand celle-ci ne plaît pas).
+   */
+  renewWith(kind: EchoLang, tier: Tier): void {
     this.save.tiers[kind] = tier;
     this.world.setTier(kind, tier);
     this.host.persist();
@@ -201,6 +206,12 @@ export class EchoCave {
       this.renew.delete(kind);
       this.request(kind);
     }
+  }
+
+  /** Changer de taille seulement (sans nouvelle énigme si c'est déjà celle-là). */
+  setTier(kind: EchoLang, tier: Tier): void {
+    if (this.tierOf(kind) === tier && this.views.has(kind)) return;
+    this.renewWith(kind, tier);
   }
 
   /** Les pierres de taille (on s'y tient un instant), et les énigmes qui se renouvellent. */
@@ -224,12 +235,18 @@ export class EchoCave {
       });
     }
     if (!on) {
+      // descendu trop tôt : l'anneau revient à la taille choisie
+      if (this.dwell && this.dwell.t < DWELL) this.world.setTier(this.dwell.kind, this.tierOf(this.dwell.kind));
       this.dwell = null;
       return;
     }
     const cur = on as { kind: EchoLang; tier: number };
-    if (!this.dwell || this.dwell.kind !== cur.kind || this.dwell.tier !== cur.tier) this.dwell = { ...cur, t: 0 };
+    if (!this.dwell || this.dwell.kind !== cur.kind || this.dwell.tier !== cur.tier) {
+      if (this.dwell && this.dwell.t < DWELL) this.world.setTier(this.dwell.kind, this.tierOf(this.dwell.kind));
+      this.dwell = { ...cur, t: 0 };
+    }
     this.dwell.t += dt;
-    if (this.dwell.t >= DWELL && this.dwell.t - dt < DWELL) this.setTier(cur.kind, cur.tier as Tier);
+    if (this.dwell.t < DWELL) this.world.setTier(cur.kind, cur.tier, this.dwell.t / DWELL);
+    else if (this.dwell.t - dt < DWELL) this.renewWith(cur.kind, cur.tier as Tier);
   }
 }

@@ -26,7 +26,7 @@ export interface EchoWorld {
   /** un langage maîtrisé : son emblème s'allume */
   setUnlocked(kind: EchoLang, on: boolean): void;
   /** la pierre de taille choisie (0 petite, 1 moyenne, 2 grande) s'éclaire */
-  setTier(kind: EchoLang, tier: number): void;
+  setTier(kind: EchoLang, tier: number, grow?: number): void;
   /** les cristaux des parois : un par énigme résolue, de la couleur de son langage */
   setCrystals(counts: Record<EchoLang, number>): void;
   /** une énigme vient d'être résolue ici : l'emblème rayonne un instant */
@@ -224,11 +224,12 @@ export function buildEchoCave(colliders: Colliders): EchoWorld {
       e.mat.emissive.set(on ? ECHO_COLORS[kind] : '#000000');
       e.mat.emissiveIntensity = on ? 0.45 : 0;
     },
-    setTier(kind, tier) {
+    setTier(kind, tier, grow = 1) {
       const mk = markers.get(kind)!;
       const s = mk.stones[tier]!;
       mk.ring.visible = true;
-      mk.ring.scale.setScalar(s.r + 0.1);
+      // pendant qu'on se tient sur une pierre, l'anneau grandit jusqu'à l'entourer
+      mk.ring.scale.setScalar((s.r + 0.1) * Math.max(0.05, grow));
       mk.ring.position.set(s.x, ECHO.y + 0.14, s.z);
     },
     setCrystals(counts) {

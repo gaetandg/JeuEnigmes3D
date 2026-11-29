@@ -844,6 +844,28 @@ test("la Grotte des Échos : un rocher creux, des énigmes tirées au hasard, sa
   }, stones[2]!);
   expect((await mod('lumiere')).tier).toBe(2);
   await page.waitForFunction(() => window.__game.echo().modules.find((x) => x.kind === 'lumiere')!.id !== null, null, { timeout: 20_000 });
+  // une autre énigme, même taille, quand celle-ci ne plaît pas : on remonte sur la pierre
+  // (un passage trop bref ne change rien ; rien n'est compté comme résolu)
+  await page.waitForFunction(() => window.__game.echo().modules.find((x) => x.kind === 'lumiere')!.gen >= 3, null, { timeout: 20_000 });
+  const g0 = (await mod('lumiere')).gen;
+  await page.evaluate(() => {
+    window.__game.teleport(-300, 266, 0, 0);
+    window.__game.advance(0.2);
+  });
+  await page.evaluate((s) => {
+    window.__game.teleport(s.x, s.z, 0, 0);
+    window.__game.advance(0.2);
+    window.__game.teleport(-300, 266, 0, 0);
+    window.__game.advance(0.2);
+  }, stones[2]!);
+  await page.waitForTimeout(500);
+  expect((await mod('lumiere')).gen).toBe(g0);
+  await page.evaluate((s) => {
+    window.__game.teleport(s.x, s.z, 0, 0);
+    window.__game.advance(1);
+  }, stones[2]!);
+  await page.waitForFunction((g) => window.__game.echo().modules.find((x) => x.kind === 'lumiere')!.gen === g + 1, g0, { timeout: 20_000 });
+  expect(await mod('lumiere')).toMatchObject({ tier: 2, count: 1, solved: false });
   // ce n'est pas la progression : le 100 % et le bilan n'en tiennent pas compte
   expect((await page.evaluate(() => window.__game.boat())).everything).toBe(false);
   // gardé : après rechargement, le compte et la taille choisie

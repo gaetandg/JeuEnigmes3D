@@ -489,7 +489,12 @@ export class Game {
         this.audio.solved();
         navigator.vibrate?.([30, 50, 70]);
       },
-      chime: () => this.audio.power(),
+      chime: (v) => {
+        // la nouvelle énigme se forme dans une poussière d'étincelles
+        const at = v.group.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 1.1, 0));
+        this.sparks.burst(at, new THREE.Color('#bfa8ff'), 40, 0.7);
+        this.audio.power();
+      },
       persist: () => this.persist(),
     }, (this.save.echo ??= { counts: {}, tiers: {} }), this.colliders);
     this.scene.add(this.echo.world.outside, this.echo.world.interior);
