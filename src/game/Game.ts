@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { parsePuzzle } from '../core/light/index.ts';
 import { ZONE1, ZONE1_TOWERS } from '../puzzles/zone1.ts';
-import { PLAZA, SECRETS, SECRET_PLAGE, SECRET_VOILE_CELL, ATELIER, CLOITRE, PHARE, CADRAN, FINAL_PANELS, SHADOW_PANELS, FOLD_PANELS, GATES, GRAND_PLI, LIGHTHOUSE, PANELS, START, TOWERS, standPoint, towerCell, SKY, SKY_PANELS, GRAND_PLATEAU, LIFT, SKY_LIFT, SKY_ARRIVAL, skyEdge, CAVE, CAVE_ARRIVAL, CAVE_LIFT, DEEP_LIFT, ROOT_PANELS, RACINE_MERE, reqIds, reqMet, BUBBLE, BUBBLE_ARRIVAL, BUBBLE_LIFT, BEACH_STONE, VASE_PANELS, GRANDE_ECLUSE, ECHO, ECHO_ARRIVAL, ECHO_EXIT, ECHO_MODULES, ECHO_MOUTH, ECHO_OUTSIDE } from '../world/layout.ts';
+import { PLAZA, SECRETS, SECRET_PLAGE, SECRET_VOILE_CELL, ATELIER, CLOITRE, PHARE, CADRAN, FINAL_PANELS, SHADOW_PANELS, FOLD_PANELS, GATES, GRAND_PLI, LIGHTHOUSE, PANELS, START, TOWERS, standPoint, towerCell, SKY, SKY_PANELS, GRAND_PLATEAU, LIFT, SKY_LIFT, SKY_ARRIVAL, skyEdge, CAVE, CAVE_ARRIVAL, CAVE_LIFT, DEEP_LIFT, ROOT_PANELS, RACINE_MERE, reqIds, reqMet, BUBBLE, BUBBLE_ARRIVAL, BUBBLE_LIFT, BEACH_STONE, VASE_PANELS, GRANDE_ECLUSE, ECHO, ECHO_ARRIVAL, ECHO_EXIT, ECHO_MODULES, ECHO_MOUTH, ECHO_OUTSIDE, OBS, OBS_ARRIVAL, OBS_EXIT, MOBILE_PANELS, GRAND_MOBILE, LIGHTHOUSE_DOOR, DOOR_OUTSIDE } from '../world/layout.ts';
 import { buildBubble } from '../world/bubble.ts';
 import type { Bubble } from '../world/bubble.ts';
 import { ZONE7, ZONE7_GRANDE } from '../puzzles/zone7.ts';
@@ -65,6 +65,11 @@ import { buildMapTable } from '../world/mapTable.ts';
 import { BOAT_AT, FAR_LIGHT, PaperBoat } from '../render/paperBoat.ts';
 import { setInputMode } from '../render/inputIcons.ts';
 import { EchoCave, isEchoId } from './echoCave.ts';
+import { MobileView } from '../render/mobileView.ts';
+import { parseMobile } from '../core/mobile/index.ts';
+import { ZONE8, ZONE8_GRAND } from '../puzzles/zone8.ts';
+import { buildObservatory } from '../world/observatory.ts';
+import type { Observatory } from '../world/observatory.ts';
 import type { MapTable } from '../world/mapTable.ts';
 
 const REACH = 5;
@@ -80,11 +85,12 @@ const HELP_OFFER = 150;
 const HELP_COOLDOWN = 1.5;
 
 /** Qui alimente quoi : panneaux + énigmes d'environnement. */
-const POWER: { id: string; requires: Req[] }[] = [...PANELS, TOWERS, ...FOLD_PANELS, GRAND_PLI, ...SHADOW_PANELS, CADRAN, ...FINAL_PANELS, ...SKY_PANELS, GRAND_PLATEAU, ...ROOT_PANELS, RACINE_MERE, ...VASE_PANELS, GRANDE_ECLUSE];
+const POWER: { id: string; requires: Req[] }[] = [...PANELS, TOWERS, ...FOLD_PANELS, GRAND_PLI, ...SHADOW_PANELS, CADRAN, ...FINAL_PANELS, ...SKY_PANELS, GRAND_PLATEAU, ...ROOT_PANELS, RACINE_MERE, ...VASE_PANELS, GRANDE_ECLUSE, ...MOBILE_PANELS, GRAND_MOBILE];
 const SKY_IDS = [...SKY_PANELS.map((p) => p.id), GRAND_PLATEAU.id];
 const ROOT_IDS = [...ROOT_PANELS.map((p) => p.id), RACINE_MERE.id];
 /** les éclats cachés dans la suite (ils apparaissent avec leur lieu) */
 const VASE_IDS = [...VASE_PANELS.map((p) => p.id), GRANDE_ECLUSE.id];
+const MOBILE_IDS = [...MOBILE_PANELS.map((p) => p.id), GRAND_MOBILE.id];
 const SKY_SECRET = 'eclat-nuages';
 const CAVE_SECRET = 'eclat-alcove';
 
@@ -128,6 +134,8 @@ const PLACES: { id: string; label: string; x: number; z: number; yaw: number; ne
   { id: 'ciel', label: "L'Île du Ciel (une fois montée)", x: SKY_ARRIVAL.x, z: SKY_ARRIVAL.z, yaw: SKY_ARRIVAL.yaw, needs: 'sky' },
   { id: 'grotte', label: 'La grotte des Racines', x: CAVE_ARRIVAL.x, z: CAVE_ARRIVAL.z, yaw: CAVE_ARRIVAL.yaw, needs: 'deep' },
   { id: 'bulle', label: 'La Bulle, au fond de l\'océan', x: BUBBLE_ARRIVAL.x, z: BUBBLE_ARRIVAL.z, yaw: BUBBLE_ARRIVAL.yaw, needs: 'bubble' },
+  { id: 'porte-phare', label: 'La porte du phare (ouverte après la Bulle)', x: DOOR_OUTSIDE.x, z: DOOR_OUTSIDE.z, yaw: DOOR_OUTSIDE.yaw + Math.PI },
+  { id: 'observatoire', label: "L'Observatoire, en haut du phare", x: OBS_ARRIVAL.x, z: OBS_ARRIVAL.z, yaw: OBS_ARRIVAL.yaw },
   { id: 'echos-entree', label: "L'entrée de la Grotte des Échos (côte ouest)", x: ECHO_OUTSIDE.x - 2, z: ECHO_OUTSIDE.z, yaw: -Math.PI / 2 },
   { id: 'echos', label: 'La Grotte des Échos', x: ECHO_ARRIVAL.x, z: ECHO_ARRIVAL.z, yaw: ECHO_ARRIVAL.yaw },
 ];
@@ -292,6 +300,7 @@ export class Game {
     this.scene.add(this.mapTable.group);
     const lh = buildLighthouse(this.colliders);
     this.lighthouseLamp = lh.lamp;
+    this.setLighthouseDoor = lh.setDoor;
     this.lighthouse = lh.group;
     this.lighthouseY = lh.group.position.y;
     this.scene.add(lh.group);
@@ -423,7 +432,7 @@ export class Game {
     this.shards = new Shards(this.beacon.position, SECRET_IDS.length);
     this.scene.add(this.shards.group);
     // le récit : les billets du gardien, et la réponse de la mer à la fin
-    this.notes = new LoreNotes(NOTES.filter((n) => n.zone !== 'ciel' && n.zone !== 'racines' && n.zone !== 'bulle'), this.save.notes ?? []);
+    this.notes = new LoreNotes(NOTES.filter((n) => !['ciel', 'racines', 'bulle', 'observatoire'].includes(n.zone)), this.save.notes ?? []);
     this.skyNotes = new LoreNotes(NOTES.filter((n) => n.zone === 'ciel'), this.save.notes ?? []);
     this.scene.add(this.skyNotes.group);
     // la suite : l'Île du Ciel, qui dort sous la mer jusqu'à la transformation
@@ -473,6 +482,18 @@ export class Game {
     this.colliders.addCircle(GRANDE_ECLUSE.x, GRANDE_ECLUSE.z, 6.5);
     this.bubbleNotes = new LoreNotes(NOTES.filter((n) => n.zone === 'bulle'), this.save.notes ?? []);
     this.scene.add(this.bubbleNotes.group);
+    // et tout en haut du phare : l'Observatoire du gardien, ses mobiles
+    this.observatory = buildObservatory(this.colliders);
+    this.scene.add(this.observatory.group);
+    for (const spot of MOBILE_PANELS) {
+      const def = ZONE8.find((d) => d.id === spot.id)!;
+      this.addMobileView(new MobileView(parseMobile(def), { x: spot.x, z: spot.z, yaw: spot.yaw, unit: 0.2, top: 2.15, drop: 0.55, kind: 'station' }));
+      this.colliders.addCircle(spot.x, spot.z, 0.75);
+    }
+    this.addMobileView(new MobileView(parseMobile(ZONE8_GRAND), { x: GRAND_MOBILE.x, z: GRAND_MOBILE.z, yaw: GRAND_MOBILE.yaw, unit: 0.42, top: 7.2, drop: 1.25, kind: 'grand' }));
+    this.colliders.addCircle(GRAND_MOBILE.x, GRAND_MOBILE.z + 3.2, 0.5);
+    this.obsNotes = new LoreNotes(NOTES.filter((n) => n.zone === 'observatoire'), this.save.notes ?? []);
+    this.scene.add(this.obsNotes.group);
     this.scene.add(this.notes.group);
     for (const n of NOTES) this.colliders.addCircle(n.x, n.z, 0.3);
     this.answer = new SeaAnswer();
@@ -551,6 +572,8 @@ export class Game {
   private zoneAt(x: number, z: number): Zone {
     if (Math.hypot(x - BUBBLE.x, z - BUBBLE.z) < BUBBLE.r + 30) return 'bulle';
     if (Math.hypot(x - CAVE.x, z - CAVE.z) < CAVE.r + 15) return 'racines';
+    // l'Observatoire : la voix du phare
+    if (Math.hypot(x - OBS.x, z - OBS.z) < OBS.r + 15) return 'phare';
     // la Grotte des Échos : la voix des grottes
     if (Math.hypot(x - ECHO.x, z - ECHO.z) < ECHO.r + 15) return 'racines';
     if (Math.hypot(x - SKY.x, z - SKY.z) < SKY.r + 10) return 'ciel';
@@ -842,7 +865,7 @@ export class Game {
   /** séquence : l'île bascule, on glisse, on tombe ; le phare s'enfonce ; réveil dans la grotte */
   bascule: { t: number; lx: number; lz: number; last: THREE.Vector3; fall: THREE.CatmullRomCurve3 | null; switched: boolean; faded: boolean } | null = null;
   /** passage d'une pierre à l'autre (grotte ↔ pied du phare) */
-  passage: { t: number; down: boolean; moved: boolean; dest?: 'bubble' | 'beach' | 'echo' | 'echo-out' } | null = null;
+  passage: { t: number; down: boolean; moved: boolean; dest?: 'bubble' | 'beach' | 'echo' | 'echo-out' | 'obs' | 'obs-out' } | null = null;
   /** séquence : la Racine-mère reliée, la lumière remonte, le phare sort de la colline */
   rootsEnd: { t: number; switched: boolean; shown: boolean } | null = null;
   cave!: Cave;
@@ -869,7 +892,7 @@ export class Game {
 
   /** une séquence est en cours (le joueur ne marche pas, pas de menu pause) */
   get busy(): boolean {
-    return !!(this.cinematic || this.rise || this.lift || this.finale || this.bascule || this.passage || this.rootsEnd || this.appel || this.dive || this.ecluse || this.depart);
+    return !!(this.cinematic || this.rise || this.lift || this.finale || this.bascule || this.passage || this.rootsEnd || this.appel || this.dive || this.ecluse || this.depart || this.obsEnd);
   }
 
   /** La transformation : la terre tremble, l'île monte de la mer jusqu'au ciel, le pont s'allume. */
@@ -1157,6 +1180,13 @@ export class Game {
         this.echo.save.visited = true;
       }
       else if (q.dest === 'echo-out') this.player.place(ECHO_OUTSIDE.x, ECHO_OUTSIDE.z, ECHO_OUTSIDE.yaw, 0);
+      else if (q.dest === 'obs') {
+        this.player.place(OBS_ARRIVAL.x, OBS_ARRIVAL.z, OBS_ARRIVAL.yaw, 0.08);
+        if (!this.save.observatory) {
+          this.save.observatory = true;
+          this.refreshJournal();
+        }
+      } else if (q.dest === 'obs-out') this.player.place(DOOR_OUTSIDE.x, DOOR_OUTSIDE.z, DOOR_OUTSIDE.yaw, 0);
       else if (q.dest === 'beach') this.player.place(BEACH_STONE.x - 3, BEACH_STONE.z - 4, Math.atan2(-3, -4), -0.1);
       else if (q.down) this.player.place(CAVE_ARRIVAL.x, CAVE_ARRIVAL.z, CAVE_ARRIVAL.yaw, -0.08);
       // à côté de la pierre (pas devant), face au phare enfoncé
@@ -1494,6 +1524,7 @@ export class Game {
     this.skyNotes.markRead(id);
     this.caveNotes.markRead(id);
     this.bubbleNotes.markRead(id);
+    this.obsNotes.markRead(id);
     this.audio.click();
     this.hud?.showNote(NOTES[i]!.text, `billet ${i + 1} sur ${NOTES.length}${first ? '' : ' · déjà lu'}`);
     this.noteAt = this.player.position.clone();
@@ -1538,6 +1569,7 @@ export class Game {
       ['ciel', [...SKY_PANELS, GRAND_PLATEAU], GRAND_PLATEAU.id],
       ['racines', [...ROOT_PANELS, RACINE_MERE], RACINE_MERE.id],
       ['bulle', [...VASE_PANELS, GRANDE_ECLUSE], GRANDE_ECLUSE.id],
+      ['observatoire', [...MOBILE_PANELS, GRAND_MOBILE], GRAND_MOBILE.id],
     ];
     const marks: MapMark[] = zones.flatMap(([zone, spots, big]) => spots.map((p) => {
       const v = this.panels.get(p.id)!;
@@ -1558,6 +1590,7 @@ export class Game {
       sky: !!this.save.sky,
       deep: !!this.save.deep,
       bubble: !!this.save.bubble,
+      observatory: !!this.save.observatory,
       boat: this.boat.waiting,
       echo: !!this.echo.save.visited,
     };
@@ -1571,9 +1604,9 @@ export class Game {
     const read = new Set(this.save.notes ?? []);
     const labels: Record<string, string> = {
       plage: 'sur la plage', jardin: 'dans le jardin', atelier: 'à l\'atelier', 'cloître': 'au cloître', phare: 'au pied du phare',
-      secret: 'quelque part, caché', ciel: 'sur l\'Île du Ciel', racines: 'dans la grotte', bulle: 'dans la Bulle',
+      secret: 'quelque part, caché', ciel: 'sur l\'Île du Ciel', racines: 'dans la grotte', bulle: 'dans la Bulle', observatoire: 'à l\'Observatoire',
     };
-    const known = (z: string) => (z === 'ciel' ? !!this.save.sky : z === 'racines' ? !!this.save.deep : z === 'bulle' ? !!this.save.bubble : true);
+    const known = (z: string) => (z === 'ciel' ? !!this.save.sky : z === 'racines' ? !!this.save.deep : z === 'bulle' ? !!this.save.bubble : z === 'observatoire' ? !!this.save.observatory : true);
     this.hud?.setJournal(NOTES.filter((n) => read.has(n.id) || known(n.zone)).map((n) => ({ zone: labels[n.zone] ?? n.zone, text: read.has(n.id) ? n.text : null })));
   }
 
@@ -1590,7 +1623,7 @@ export class Game {
 
   /** Vise un billet (tests). */
   aimAtNote(id: string): void {
-    const a = this.notes.anchor(id) ?? this.skyNotes.anchor(id) ?? this.caveNotes.anchor(id) ?? this.bubbleNotes.anchor(id);
+    const a = this.notes.anchor(id) ?? this.skyNotes.anchor(id) ?? this.caveNotes.anchor(id) ?? this.bubbleNotes.anchor(id) ?? this.obsNotes.anchor(id);
     if (!a) throw new Error(`billet ${id} introuvable`);
     a.y += 0.25;
     const d = a.sub(this.player.position);
@@ -1625,6 +1658,123 @@ export class Game {
   }
 
   echo!: EchoCave;
+  observatory!: Observatory;
+  obsNotes!: LoreNotes;
+  private setLighthouseDoor: (k: number) => void = () => undefined;
+  /** la porte du phare : 0 fermée, 1 ouverte (elle s'ouvre quand la Bulle a répondu) */
+  private doorOpen = 0;
+  /** la fin de l'Observatoire (le Grand Mobile tient droit) */
+  obsEnd: { t: number; shown: boolean } | null = null;
+
+  private addMobileView(view: MobileView): void {
+    view.onSolved = () => this.onPanelSolved(view);
+    view.onPick = () => this.audio.click();
+    view.onPlace = (w) => this.audio.placeStone(w);
+    view.onBalance = (n) => this.audio.crystal(((n - 1) % 7) + 1);
+    this.panels.set(view.id, view);
+    this.scene.add(view.group);
+  }
+
+  /** La porte du phare s'ouvre (en deux secondes) quand la Bulle a répondu. */
+  private updateLighthouseDoor(dt: number): void {
+    const target = this.isSolved(GRANDE_ECLUSE.id) ? 1 : 0;
+    if (this.doorOpen === target) return;
+    const was = this.doorOpen;
+    this.doorOpen = this.snapDoor ? target : THREE.MathUtils.clamp(this.doorOpen + Math.sign(target - this.doorOpen) * dt / 2, 0, 1);
+    this.snapDoor = false;
+    this.setLighthouseDoor(THREE.MathUtils.smoothstep(this.doorOpen, 0, 1));
+    if (was === 0 && target === 1 && this.doorOpen < 1) this.audio.rumble();
+  }
+  /** au chargement, la porte est déjà dans son état */
+  private snapDoor = true;
+
+  /** Dans la salle, l'île derrière les murs n'est pas dessinée ; de loin, la salle non plus. */
+  private obsHidden: THREE.Object3D[] | null = null;
+  private nearObs = true;
+  private updateObsView(): void {
+    const cam = this.camera.position;
+    const near = Math.hypot(cam.x - OBS.x, cam.z - OBS.z) < 200 && cam.y > OBS.y - 60;
+    if (near !== this.nearObs) {
+      this.nearObs = near;
+      this.observatory.group.visible = near;
+      this.obsNotes.group.visible = near;
+      for (const id of MOBILE_IDS) this.panels.get(id)!.group.visible = near;
+    }
+    const inside = this.inObs(cam);
+    if (inside === (this.obsHidden !== null)) return;
+    if (inside) {
+      const keep = new Set<THREE.Object3D>([this.skyDome, this.stars, this.observatory.group, this.obsNotes.group, this.sparks.points, this.goalRings.group, ...MOBILE_IDS.map((id) => this.panels.get(id)!.group)]);
+      // les lumières restent (sinon les matériaux se recompilent)
+      this.obsHidden = this.scene.children.filter((o) => o.visible && !keep.has(o) && !(o as THREE.Light).isLight);
+      for (const o of this.obsHidden) o.visible = false;
+    } else {
+      for (const o of this.obsHidden!) o.visible = true;
+      this.obsHidden = null;
+    }
+  }
+
+  /** dans l'Observatoire (très haut, loin de tout) */
+  private inObs(p: THREE.Vector3): boolean {
+    return p.y > OBS.y - 20 && Math.hypot(p.x - OBS.x, p.z - OBS.z) < OBS.r + 12;
+  }
+
+  /** La porte du phare mène à l'Observatoire ; la porte de la salle, dehors. */
+  private checkObsPassage(): void {
+    if (this.busy) return;
+    const p = this.player.position;
+    if (this.inObs(p)) {
+      if (Math.hypot(p.x - OBS_EXIT.x, p.z - OBS_EXIT.z) < 1.1) {
+        this.passage = { t: 0, down: false, moved: false, dest: 'obs-out' };
+        this.audio.power();
+        this.hud?.fade(1, 700);
+      }
+      return;
+    }
+    if (this.doorOpen > 0.9 && Math.hypot(p.x - LIGHTHOUSE_DOOR.x, p.z - LIGHTHOUSE_DOOR.z) < 1.4) {
+      this.passage = { t: 0, down: false, moved: false, dest: 'obs' };
+      this.audio.power();
+      this.hud?.fade(1, 700);
+    }
+  }
+
+  /** Le Grand Mobile tient droit : la salle s'embrase, le mobile tourne, on lève les yeux. */
+  private startObsEnd(): void {
+    this.obsEnd = { t: 0, shown: false };
+    this.audio.finale();
+    this.input?.release();
+    this.hud?.closeNote();
+    this.noteAt = null;
+  }
+
+  private updateObsEnd(dt: number): void {
+    const e = this.obsEnd!;
+    e.t += dt;
+    const t = e.t;
+    const S = THREE.MathUtils.smoothstep;
+    this.observatory.setGlow(S(t, 0.5, 4));
+    if (t < 6 && Math.random() < 0.5) {
+      const a = Math.random() * Math.PI * 2;
+      this.sparks.burst(new THREE.Vector3(OBS.x + Math.cos(a) * 3, OBS.y + 4 + Math.random() * 4, OBS.z + Math.sin(a) * 3), new THREE.Color(['#ffd36b', '#9a8cff', '#7fe0b0', '#6cc8ff'][Math.floor(Math.random() * 4)]!), 14, 2);
+    }
+    // on recule vers le mur, et le regard monte le long du mobile jusqu'au ciel, par le dôme
+    const k = S(t, 0.5, 11);
+    const pos = new THREE.Vector3(OBS.x, OBS.y + 1.6 + 1.2 * k, OBS.z + 6 + 3.5 * k);
+    const look = new THREE.Vector3(OBS.x, OBS.y + 4 + 9 * S(t, 4, 13), OBS.z);
+    this.cameraOverride = { pos, target: look };
+    if (t >= 14 && !e.shown) {
+      e.shown = true;
+      this.playing = false;
+      this.hud?.showFinale(ENDING.mobile, this.stats(), 'Tout tient.', 'Continuer');
+    }
+  }
+
+  private endObsEnd(): void {
+    this.obsEnd = null;
+    this.cameraOverride = null;
+    this.observatory.setGlow(1);
+    this.player.place(OBS_ARRIVAL.x, OBS_ARRIVAL.z, OBS_ARRIVAL.yaw, 0.35);
+    this.persist();
+  }
 
   /** Inscrit une énigme (Grotte des Échos) : le bon branchement selon son langage. */
   private registerView(view: PuzzleView): void {
@@ -1805,6 +1955,7 @@ export class Game {
       if (this.finale && this.finale.t >= 18 && !this.replaying) this.endFinale();
       if (this.rootsEnd?.shown) this.endRoots();
       if (this.ecluse?.shown) this.endEcluse();
+      if (this.obsEnd?.shown) this.endObsEnd();
       if (this.depart?.shown) this.endDepart();
       if (touchInput) {
         touchInput.enabled = true;
@@ -2006,6 +2157,11 @@ export class Game {
     if (id === GRAND_PLATEAU.id && !this.save.solved.includes(id) && this.hud) this.startFinale();
     // la Racine-mère : le phare remonte
     if (id === RACINE_MERE.id && !this.save.solved.includes(id) && this.hud) this.startRoots();
+    // le Grand Mobile : tout tient
+    if (id === GRAND_MOBILE.id && !this.save.solved.includes(id)) {
+      if (this.hud) this.startObsEnd();
+      else this.observatory.setGlow(1);
+    }
     // la Grande Écluse : la Bulle répond au phare
     if (id === GRANDE_ECLUSE.id && !this.save.solved.includes(id)) {
       if (this.hud) this.startEcluse();
@@ -2119,12 +2275,12 @@ export class Game {
       ? this.raycaster.intersectObjects(candidates, false).find((h) => h.distance <= (h.object.userData.panel as PuzzleView).reach)
       : undefined;
     // un billet du gardien, plus proche qu'une pièce d'énigme ?
-    const notePicks = [...this.notes.pickables, ...(this.save.sky ? this.skyNotes.pickables : []), ...(this.save.deep ? this.caveNotes.pickables : []), ...(this.save.bubble ? this.bubbleNotes.pickables : [])];
+    const notePicks = [...this.notes.pickables, ...(this.save.sky ? this.skyNotes.pickables : []), ...(this.save.deep ? this.caveNotes.pickables : []), ...(this.save.bubble ? this.bubbleNotes.pickables : []), ...(this.save.observatory ? this.obsNotes.pickables : [])];
     const noteHit = this.raycaster.intersectObjects(notePicks, false)[0];
     const note = noteHit && noteHit.distance <= NOTE_REACH && (!hit || noteHit.distance < hit.distance) ? (noteHit.object.userData.note as string) : null;
     if (note !== this.hoveredNote) {
       this.hoveredNote = note;
-      for (const n of [this.notes, this.skyNotes, this.caveNotes, this.bubbleNotes]) n.setHover(note);
+      for (const n of [this.notes, this.skyNotes, this.caveNotes, this.bubbleNotes, this.obsNotes]) n.setHover(note);
     }
     // la barque du 100 %, au bord de l'eau
     const boatHit = this.boat.waiting && !this.busy ? this.raycaster.intersectObject(this.boat.pick, false)[0] : undefined;
@@ -2167,7 +2323,7 @@ export class Game {
     this.timer.update();
     const dt = Math.min(0.05, this.timer.getDelta());
     this.time += dt;
-    if (!this.rise && !this.lift && !this.finale && !this.bascule && !this.passage && !this.rootsEnd && !this.appel && !this.dive && !this.ecluse && !this.depart) this.player.update(dt);
+    if (!this.rise && !this.lift && !this.finale && !this.bascule && !this.passage && !this.rootsEnd && !this.appel && !this.dive && !this.ecluse && !this.depart && !this.obsEnd) this.player.update(dt);
     if (this.cameraOverride) {
       this.camera.position.copy(this.cameraOverride.pos);
       this.camera.lookAt(this.cameraOverride.target);
@@ -2223,12 +2379,17 @@ export class Game {
     if (this.appel) this.updateAppel(dt);
     if (this.dive) this.updateDive(dt);
     if (this.ecluse) this.updateEcluse(dt);
+    if (this.obsEnd) this.updateObsEnd(dt);
     if (this.depart) this.updateDepart(dt);
     this.boat.update(this.time, this.camera.position);
     this.checkLift();
     this.checkPassage();
     this.checkBubbleStones();
     this.checkEchoPassage();
+    this.checkObsPassage();
+    this.updateLighthouseDoor(dt);
+    this.observatory.update(this.time);
+    this.obsNotes.update(this.time);
     this.echo.update(dt, this.time, this.player.position);
     this.bubble.setOpen(this.bubbleOpen);
     this.bubble.update(this.time);
@@ -2240,6 +2401,7 @@ export class Game {
       this.camera.lookAt(this.cameraOverride.target);
     }
     this.updateCaveMix(dt);
+    this.updateObsView();
     this.answer.update(dt, this.time);
     if (this.shards.complete) {
       const hue = (this.time * 0.05) % 1;
@@ -2292,6 +2454,17 @@ export class Game {
 
   /** Place le joueur devant un panneau. */
   view(id: string): void {
+    // l'Observatoire : devant un mobile, ou face au Grand Mobile (on lève les yeux)
+    const mobileSpot = MOBILE_PANELS.find((p) => p.id === id);
+    if (mobileSpot) {
+      const st = standPoint(mobileSpot, 1.7);
+      this.player.place(st.x, st.z, mobileSpot.yaw, 0.05);
+      return;
+    }
+    if (id === GRAND_MOBILE.id) {
+      this.player.place(GRAND_MOBILE.x, GRAND_MOBILE.z + 5.5, 0, 0.45);
+      return;
+    }
     // une alcôve de la Grotte des Échos : devant son module, à la bonne distance
     const echoSpot = ECHO_MODULES.find((m) => `echo-${m.kind}` === id);
     if (echoSpot) {
@@ -2430,7 +2603,8 @@ export class Game {
       { group: 'Zone 4 · Phare', items: FINAL_PANELS.map((p) => item(p.id)) },
       { group: 'Zone 5 · Ciel', items: SKY_IDS.map((id) => ({ id, label: id === GRAND_PLATEAU.id ? 'Grand Plateau (vraie fin ?)' : id })) },
       { group: 'Zone 6 · Racines', items: ROOT_IDS.map((id) => ({ id, label: id === RACINE_MERE.id ? 'Racine-mère' : id })) },
-      { group: 'Zone 7 · Bulle', items: VASE_IDS.map((id) => ({ id, label: id === GRANDE_ECLUSE.id ? 'Grande Écluse (dernière)' : id })) },
+      { group: 'Zone 7 · Bulle', items: VASE_IDS.map((id) => ({ id, label: id === GRANDE_ECLUSE.id ? 'Grande Écluse' : id })) },
+      { group: 'Zone 8 · Observatoire', items: MOBILE_IDS.map((id) => ({ id, label: id === GRAND_MOBILE.id ? 'Grand Mobile (dernière)' : id })) },
       { group: 'Éclats (secrets)', items: SECRET_IDS.map((id) => ({ id, label: `Éclat : ${id.replace('eclat-', '')}` })) },
     ];
   }
@@ -2445,7 +2619,7 @@ export class Game {
     // … et pour les Racines, la grotte est ouverte (sans la bascule)
     const all = action === 'all' || action === 'every';
     // tout résoudre, c'est aussi la Bulle : on la compte comme visitée (sa carte, ses billets)
-    const bubbleTarget = all || VASE_IDS.includes(id);
+    const bubbleTarget = all || VASE_IDS.includes(id) || MOBILE_IDS.includes(id);
     const deepTarget = all || ROOT_IDS.includes(id) || bubbleTarget;
     const skyTarget = deepTarget || SKY_IDS.includes(id);
     // revenir en arrière : si des énigmes au-delà du point choisi sont déjà résolues, on réécrit
@@ -2566,6 +2740,9 @@ export class Game {
     } else if (which === 'ecluse') {
       this.bubble.setGlow(0);
       this.startEcluse();
+    } else if (which === 'mobile') {
+      this.observatory.setGlow(0);
+      this.startObsEnd();
     } else if (which === 'barque') {
       this.boat.set(true, false);
       this.startDepart();
@@ -2591,6 +2768,10 @@ export class Game {
     this.rootsEnd = null;
     this.appel = null;
     this.ecluse = null;
+    if (this.obsEnd) {
+      this.obsEnd = null;
+      this.observatory.setGlow(this.isSolved(GRAND_MOBILE.id) ? 1 : 0);
+    }
     if (this.depart) {
       this.depart = null;
       this.boat.set(this.everything, !!this.save.departed);
@@ -2630,11 +2811,14 @@ export class Game {
       if (this.appel) this.updateAppel(0.05);
       if (this.dive) this.updateDive(0.05);
       if (this.ecluse) this.updateEcluse(0.05);
+      if (this.obsEnd) this.updateObsEnd(0.05);
       if (this.depart) this.updateDepart(0.05);
       this.checkLift();
       this.checkPassage();
       this.checkBubbleStones();
       this.checkEchoPassage();
+      this.checkObsPassage();
+      this.updateLighthouseDoor(0.05);
       this.echo.update(0.05, this.time, this.player.position);
       this.bubble.setOpen(this.bubbleOpen);
       this.cave.update(this.time);

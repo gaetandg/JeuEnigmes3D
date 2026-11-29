@@ -10,7 +10,7 @@
 export interface LoreNote {
   id: string;
   /** zone où on le trouve (pour le carnet) */
-  zone: 'plage' | 'jardin' | 'atelier' | 'cloître' | 'phare' | 'secret' | 'ciel' | 'racines' | 'bulle';
+  zone: 'plage' | 'jardin' | 'atelier' | 'cloître' | 'phare' | 'secret' | 'ciel' | 'racines' | 'bulle' | 'observatoire';
   x: number;
   z: number;
   text: string;
@@ -100,6 +100,19 @@ export const NOTES: LoreNote[] = [
     id: 'passer', zone: 'bulle', x: 79.3, z: 397.4,
     text: "Si quelqu'un lit ceci à ta place, c'est que tu as passé la main. Qu'il remplisse la Grande Écluse : la Bulle répondra au phare, et le phare à la Bulle, comme avant.",
   },
+  // l'Observatoire, en haut du phare : la chambre du gardien, sous le verre
+  {
+    id: 'poids', zone: 'observatoire', x: -10.33, z: -427.64,
+    text: "C'est ici que je dormais, sous le verre, avec le ciel pour couverture. Chaque soir, je pendais à ces fils ce qui m'avait pesé dans la journée, et j'attendais que tout tienne droit.",
+  },
+  {
+    id: 'leger', zone: 'observatoire', x: 0, z: -440.6,
+    text: "Le plus lourd près du fil, le plus léger au loin : c'est ainsi qu'un caillou tient une montagne. Je l'ai appris tard ; toi, tu l'as su tout de suite.",
+  },
+  {
+    id: 'grand', zone: 'observatoire', x: 10.33, z: -427.64,
+    text: "Au grand mobile, j'ai pendu tout ce qui compte : le phare, le ciel, les racines, la mer. Il penche depuis que tu es parti. S'il tient droit un jour, ce sera grâce à toi.",
+  },
   {
     id: 'remonter', zone: 'racines', x: -341, z: -1,
     text: "Quand tout sera relié, le phare remontera. Il ne t'attendra plus : c'est toi qu'il éclairera, où que tu ailles.",
@@ -108,6 +121,8 @@ export const NOTES: LoreNote[] = [
 
 /** Mots de la fin : une lumière répond au large ; avec les sept éclats, les lanternes reviennent. */
 export const ENDING = {
+  /** le Grand Mobile tient droit : tout est à sa juste distance */
+  mobile: "Tout tient : le phare, le ciel, les racines et la mer, chacun à sa juste distance. Rien ne pèse plus sur rien. Tu peux redescendre : la lumière tournera, et quelqu'un, en bas, la verra.",
   answer: 'Au large, une lumière a répondu.',
   full: 'Toutes les couleurs sont revenues. Sur la mer, des dizaines de lanternes rentrent vers l\'île.',
   /** le 100 % : la barque de papier part au large, et quelqu'un, très loin, répond */

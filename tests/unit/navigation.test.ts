@@ -6,7 +6,9 @@ import {
   LIFT, LIGHTHOUSE, SKY, SKY_ARRIVAL, SKY_LIFT, SKY_PANELS, GRAND_PLATEAU, skyEdge,
   CAVE, CAVE_ARRIVAL, CAVE_LIFT, DEEP_LIFT, ROOT_PANELS, RACINE_MERE, caveEdge, MAP_TABLE,
   BUBBLE, BUBBLE_ARRIVAL, BUBBLE_LIFT, BEACH_STONE, VASE_PANELS, GRANDE_ECLUSE,
+  OBS, OBS_ARRIVAL, OBS_EXIT, MOBILE_PANELS, GRAND_MOBILE, LIGHTHOUSE_DOOR, DOOR_OUTSIDE,
 } from '../../src/world/layout.ts';
+import { buildObservatory } from '../../src/world/observatory.ts';
 import { buildGates, buildLighthouse, buildPlaza, buildVegetation, buildWalls } from '../../src/world/props.ts';
 import { buildAtelier } from '../../src/world/atelier.ts';
 import { buildGardenDecor } from '../../src/world/decor.ts';
@@ -55,6 +57,10 @@ function world(open: Set<string>) {
   buildBubble(c);
   for (const s of VASE_PANELS) c.addCircle(s.x, s.z, 0.9);
   c.addCircle(GRANDE_ECLUSE.x, GRANDE_ECLUSE.z, 6.5);
+  // l'Observatoire : télescope, mobiles, panier du Grand Mobile
+  buildObservatory(c);
+  for (const s of MOBILE_PANELS) c.addCircle(s.x, s.z, 0.75);
+  c.addCircle(GRAND_MOBILE.x, GRAND_MOBILE.z + 3.2, 0.5);
   for (const n of NOTES) c.addCircle(n.x, n.z, 0.3);
   // index spatial des cercles
   const B = 4;
@@ -141,7 +147,10 @@ describe('navigation — on peut marcher jusqu\'à chaque énigme', () => {
   });
 
   it('chaque billet du gardien (lore) et la pierre d\'envol au pied du phare', () => {
-    expect(NOTES.filter((n) => n.zone !== 'ciel' && n.zone !== 'racines' && n.zone !== 'bulle' && !reach(n.x, n.z)).map((n) => n.id)).toEqual([]);
+    expect(NOTES.filter((n) => !['ciel', 'racines', 'bulle', 'observatoire'].includes(n.zone) && !reach(n.x, n.z)).map((n) => n.id)).toEqual([]);
+    // la porte du phare (zone 8) et l'endroit où l'on ressort
+    expect(reach(LIGHTHOUSE_DOOR.x, LIGHTHOUSE_DOOR.z)).toBe(true);
+    expect(reach(DOOR_OUTSIDE.x, DOOR_OUTSIDE.z)).toBe(true);
     // la pierre de la plage, d'où l'on plonge vers la Bulle
     expect(reach(BEACH_STONE.x, BEACH_STONE.z)).toBe(true);
     expect(reach(BEACH_STONE.x - 3, BEACH_STONE.z - 4)).toBe(true);
@@ -316,5 +325,27 @@ describe('bruits de pas : ce qu’on a sous les pieds', () => {
     expect(surfaceAt(L.CAVE_ARRIVAL.x, L.CAVE_ARRIVAL.z)).toBe('stone'); // la grotte
     expect(surfaceAt(L.BUBBLE_ARRIVAL.x, L.BUBBLE_ARRIVAL.z)).toBe('sand'); // le fond de la Bulle
     expect(surfaceAt(L.CLOITRE.x + 8, L.CLOITRE.z + 8)).toBe('grass');
+  });
+});
+
+describe("navigation — l'Observatoire", () => {
+  const reach = explore(ALL_GATES, OBS_ARRIVAL, { x0: OBS.x - 14, z0: OBS.z - 14, size: 28 });
+  it("depuis l'arrivée : chaque mobile, le Grand Mobile, son panier, les billets et la porte de sortie", () => {
+    const missing: string[] = [];
+    for (const s of MOBILE_PANELS) {
+      const p = standPoint(s, 1.7);
+      if (!reach(p.x, p.z)) missing.push(s.id);
+    }
+    if (!reach(GRAND_MOBILE.x, GRAND_MOBILE.z + 5.5)) missing.push(GRAND_MOBILE.id);
+    if (!reach(GRAND_MOBILE.x + 0.9, GRAND_MOBILE.z + 3.2)) missing.push('panier du Grand Mobile');
+    for (const n of NOTES.filter((m) => m.zone === 'observatoire')) if (!reach(n.x, n.z)) missing.push(n.id);
+    if (!reach(OBS_EXIT.x, OBS_EXIT.z)) missing.push('porte de sortie');
+    expect(missing).toEqual([]);
+  });
+  it('contrôle : on ne passe pas le mur', () => {
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      expect(reach(OBS.x + Math.cos(a) * (OBS.r + 2), OBS.z + Math.sin(a) * (OBS.r + 2))).toBe(false);
+    }
   });
 });

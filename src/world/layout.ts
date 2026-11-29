@@ -374,3 +374,33 @@ export function echoStones(m: { x: number; z: number; a: number }): { x: number;
   const rz = -Math.sin(m.a);
   return [0.3, 0.42, 0.54].map((r, k) => ({ x: m.x + tx * (1.9 + k * 0.95) + rx * 0.7, z: m.z + tz * (1.9 + k * 0.95) + rz * 0.7, r }));
 }
+
+// ── Zone 8 : l'Observatoire, en haut du phare (les Mobiles) ──────────────
+/**
+ * La salle du gardien : ronde, sous un dôme de verre qui laisse voir le ciel. On y entre par la
+ * porte du phare (elle s'ouvre quand la Bulle a répondu). Elle est en réalité très haut et loin de
+ * tout : derrière ses murs on ne voit rien d'autre que le ciel.
+ */
+export const OBS = { x: 0, z: -430, y: 150, r: 12 };
+/** la porte, sur une face de la base octogonale du phare, côté plateau (un peu à l'est du sud) */
+const DOOR_A = Math.PI / 8;
+export const LIGHTHOUSE_DOOR = { a: DOOR_A, x: LIGHTHOUSE.x + Math.sin(DOOR_A) * 7.7, z: LIGHTHOUSE.z + Math.cos(DOOR_A) * 7.7 };
+/** en sortant : quelques pas devant la porte, dos au phare */
+export const DOOR_OUTSIDE = { x: LIGHTHOUSE.x + Math.sin(DOOR_A) * 10.5, z: LIGHTHOUSE.z + Math.cos(DOOR_A) * 10.5, yaw: DOOR_A + Math.PI };
+export const OBS_ARRIVAL = { x: OBS.x, z: OBS.z + 9.2, yaw: 0 };
+/** la porte de sortie, dans le mur sud, à côté de l'arrivée */
+export const OBS_EXIT = { x: OBS.x + 2.6, z: OBS.z + 10.9 };
+export const MOBILE_PANELS: PanelSpot[] = Array.from({ length: 6 }, (_, i) => {
+  // de l'arrivée (sud), dans le sens des aiguilles d'une montre ; la place du sud reste libre
+  const a = Math.PI / 2 + ((i + 1) * Math.PI * 2) / 7;
+  const r = 8.3;
+  return {
+    id: `m${i + 1}`,
+    x: OBS.x + Math.cos(a) * r,
+    z: OBS.z + Math.sin(a) * r,
+    yaw: Math.atan2(Math.cos(a), Math.sin(a)),
+    requires: chainReq(seq('m', 6), i, ['grande-ecluse']),
+  };
+});
+/** le Grand Mobile pend du sommet du dôme, au milieu de la salle */
+export const GRAND_MOBILE = { id: 'grand-mobile', x: OBS.x, z: OBS.z, yaw: 0, requires: endReq(seq('m', 6)) };

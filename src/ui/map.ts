@@ -1,5 +1,5 @@
 import { distToPath, heightAt } from '../world/terrain.ts';
-import { BUBBLE, CAVE, ECHO_MOUTH, LIFT, LIGHTHOUSE, PAPER_BOAT, SKY, START, caveEdge, skyEdge } from '../world/layout.ts';
+import { BUBBLE, CAVE, ECHO_MOUTH, LIFT, LIGHTHOUSE, OBS, PAPER_BOAT, SKY, START, caveEdge, skyEdge } from '../world/layout.ts';
 
 /**
  * La carte du gardien (menu pause) : l'île dessinée à l'encre sur un vieux papier, d'après son
@@ -7,7 +7,7 @@ import { BUBBLE, CAVE, ECHO_MOUTH, LIFT, LIGHTHOUSE, PAPER_BOAT, SKY, START, cav
  * éteinte (pas encore accessible). L'Île du Ciel et la grotte des Racines n'apparaissent, en
  * médaillon, qu'une fois découvertes. Les éclats trouvés sont des étoiles ; une flèche, c'est nous.
  */
-export type MapZone = 'jardin' | 'atelier' | 'cloitre' | 'phare' | 'ciel' | 'racines' | 'bulle';
+export type MapZone = 'jardin' | 'atelier' | 'cloitre' | 'phare' | 'ciel' | 'racines' | 'bulle' | 'observatoire';
 export type MarkState = 'solved' | 'open' | 'locked';
 
 export interface MapMark {
@@ -57,6 +57,8 @@ export interface MapData {
   deep: boolean;
   /** la Bulle visitée */
   bubble: boolean;
+  /** l'Observatoire visité */
+  observatory?: boolean;
   /** le 100 % : la barque de papier attend sur la plage */
   boat?: boolean;
   /** la Grotte des Échos découverte : son entrée sur la côte ouest */
@@ -64,7 +66,7 @@ export interface MapData {
 }
 
 export const ZONE_NAMES: Record<MapZone, string> = {
-  jardin: 'Jardin', atelier: 'Atelier', cloitre: 'Cloître', phare: 'Phare', ciel: 'Ciel', racines: 'Racines', bulle: 'Bulle',
+  jardin: 'Jardin', atelier: 'Atelier', cloitre: 'Cloître', phare: 'Phare', ciel: 'Ciel', racines: 'Racines', bulle: 'Bulle', observatoire: 'Observatoire',
 };
 
 const INK = '#5b4a38';
@@ -373,7 +375,17 @@ export function drawMap(canvas: HTMLCanvasElement, data: MapData, t: number, siz
     const at = medallion(g, cx, cy, R, () => BUBBLE.r, BUBBLE.r + 6, false);
     bubbleAt = (x, z) => at(x - BUBBLE.x, z - BUBBLE.z);
   }
+  // l'Observatoire : un médaillon à droite, relié au phare
+  let obsAt: ((x: number, z: number) => [number, number]) | null = null;
+  if (data.observatory) {
+    const cx = cssW - R - 8 * s;
+    const cy = cssH / 2 - 10 * s;
+    dashed(lx, ly, cx - R * 0.8, cy);
+    const at = medallion(g, cx, cy, R, () => OBS.r, OBS.r + 4, false);
+    obsAt = (x, z) => at(x - OBS.x, z - OBS.z);
+  }
   const where = (zone: MapZone | null, x: number, z: number): [number, number] | null => {
+    if (zone === 'observatoire') return obsAt ? obsAt(x, z) : null;
     if (zone === 'bulle') return bubbleAt ? bubbleAt(x, z) : null;
     if (zone === 'ciel') return skyAt ? skyAt(x, z) : null;
     if (zone === 'racines') return caveAt ? caveAt(x, z) : null;
@@ -386,7 +398,7 @@ export function drawMap(canvas: HTMLCanvasElement, data: MapData, t: number, siz
     for (const m of data.marks) {
       if (m.state !== st) continue;
       const p = where(m.zone, m.x, m.z);
-      if (p) lantern(g, p[0], p[1], m.state, !!m.big, t, s * (m.zone === 'ciel' || m.zone === 'racines' ? 0.8 : 1));
+      if (p) lantern(g, p[0], p[1], m.state, !!m.big, t, s * (m.zone === 'ciel' || m.zone === 'racines' || m.zone === 'observatoire' ? 0.8 : 1));
     }
   }
   for (const sh of data.shards) {
@@ -421,7 +433,7 @@ export function drawMap(canvas: HTMLCanvasElement, data: MapData, t: number, siz
   }
   // nous
   const pl = data.player;
-  const zone: MapZone | null = Math.hypot(pl.x - SKY.x, pl.z - SKY.z) < SKY.r + 15 ? 'ciel' : Math.hypot(pl.x - CAVE.x, pl.z - CAVE.z) < CAVE.r + 15 ? 'racines' : Math.hypot(pl.x - BUBBLE.x, pl.z - BUBBLE.z) < BUBBLE.r + 15 ? 'bulle' : null;
+  const zone: MapZone | null = Math.hypot(pl.x - SKY.x, pl.z - SKY.z) < SKY.r + 15 ? 'ciel' : Math.hypot(pl.x - CAVE.x, pl.z - CAVE.z) < CAVE.r + 15 ? 'racines' : Math.hypot(pl.x - BUBBLE.x, pl.z - BUBBLE.z) < BUBBLE.r + 15 ? 'bulle' : Math.hypot(pl.x - OBS.x, pl.z - OBS.z) < OBS.r + 15 ? 'observatoire' : null;
   const pp = where(zone, pl.x, pl.z);
   if (pp) arrow(g, pp[0], pp[1], pl.yaw, s);
 }
