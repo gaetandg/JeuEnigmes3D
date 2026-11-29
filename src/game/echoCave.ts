@@ -7,6 +7,8 @@ import { parseShadow, startState } from '../core/shadow/index.ts';
 import { parseTilt } from '../core/tilt/index.ts';
 import { parseRoots } from '../core/roots/index.ts';
 import { parseVases } from '../core/vases/index.ts';
+import { parseMobile } from '../core/mobile/index.ts';
+import { MobileView } from '../render/mobileView.ts';
 import { LightPanel } from '../render/panelView.ts';
 import { FoldView } from '../render/foldView.ts';
 import { ShadowView } from '../render/shadowView.ts';
@@ -177,6 +179,8 @@ export class EchoCave {
         }
         case 'vases':
           return new VaseView(parseVases(e.def), { ...at, unit: 0.11, kind: 'station' });
+        case 'mobiles':
+          return new MobileView(parseMobile(e.def), { ...at, unit: 0.2, top: 2.15, drop: 0.55, kind: 'station' });
       }
     } catch {
       return null;

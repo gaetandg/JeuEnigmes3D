@@ -7,8 +7,9 @@ import { checkShadow, parseShadow, shadowSearch, solveShadow, startState } from 
 import { parseTilt, solveTilt } from '../../src/core/tilt/index.ts';
 import { checkRoots, parseRoots, solveRoots } from '../../src/core/roots/index.ts';
 import { isSolved as vasesSolved, parseVases, solveVases } from '../../src/core/vases/index.ts';
+import { isSolved as mobileSolved, parseMobile, solveMobile } from '../../src/core/mobile/index.ts';
 
-const KINDS: EchoKind[] = ['lumiere', 'pliage', 'ombres', 'inclinaison', 'racines', 'vases'];
+const KINDS: EchoKind[] = ['lumiere', 'pliage', 'ombres', 'inclinaison', 'racines', 'vases', 'mobiles'];
 const TIERS: Tier[] = [0, 1, 2];
 
 /** Chaque énigme générée : pas résolue au départ, une solution (unique), atteignable. */
@@ -54,6 +55,12 @@ function validate(e: EchoDef): { moves: number } {
       const r = solveVases(p);
       expect(r.minMoves).not.toBeNull();
       return { moves: r.minMoves! };
+    }
+    case 'mobiles': {
+      const p = parseMobile(e.def);
+      expect(mobileSolved(p, p.start)).toBe(false);
+      expect(solveMobile(p, 2).count).toBe(1);
+      return { moves: p.fixed.filter((f) => !f).length };
     }
   }
 }

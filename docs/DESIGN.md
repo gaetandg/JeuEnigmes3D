@@ -350,11 +350,12 @@ lointaine reste à l'horizon. (Mode test : « Le 100 % », et la cinématique «
 Idée de joueur : « refaire de nouveaux puzzles du même type, générés aléatoirement ». Sur la côte
 ouest de l'île du départ, un amas de rochers cache une ouverture sombre tournée vers la mer ; de
 petites lueurs en sortent lentement. On y entre (fondu), et l'on arrive dans une salle ronde sous
-la mer : un bassin au centre, six alcôves en cercle, une par langage.
+la mer : un bassin au centre, sept alcôves en cercle, une par langage.
 
 - **Une alcôve s'allume quand on a maîtrisé son langage** (sa grande énigme résolue : Tours-Miroirs,
-  Grand Pli, Cadran, Grand Plateau, Racine-mère, Grande Écluse) ; son emblème flotte au-dessus
-  (octaèdre de lumière, billet plié, cube d'ombre, bille, cristal de racine, tube).
+  Grand Pli, Cadran, Grand Plateau, Racine-mère, Grande Écluse, Grand Mobile) ; son emblème flotte
+  au-dessus (octaèdre de lumière, billet plié, cube d'ombre, bille, cristal de racine, tube, petit
+  mobile). Sept alcôves sur huit places : celle du sud reste libre (l'arrivée).
 - **Une énigme tirée au hasard** s'y forme (`src/core/echo/generate.ts`, dans un Worker) : construite
   à rebours, validée par le solveur du langage (solution unique, nombre de gestes voulu).
 - **Trois pierres à côté** (petite, moyenne, grande) : on s'y tient un instant (l'anneau d'or

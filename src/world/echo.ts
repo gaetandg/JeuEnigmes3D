@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ECHO, ECHO_EXIT, ECHO_MODULES, ECHO_MOUTH, echoStones } from './layout.ts';
 import type { EchoLang } from './layout.ts';
 import { heightAt } from './terrain.ts';
@@ -14,6 +15,7 @@ export const ECHO_COLORS: Record<EchoLang, string> = {
   inclinaison: '#ff7a5c',
   racines: '#7fe0b0',
   vases: '#6cc8ff',
+  mobiles: '#f0a8d8',
 };
 
 const CRYSTALS = 360;
@@ -67,6 +69,13 @@ function emblemGeometry(kind: EchoLang): THREE.BufferGeometry {
       return new THREE.ConeGeometry(0.2, 0.6, 5);
     case 'vases':
       return new THREE.CylinderGeometry(0.18, 0.18, 0.55, 14);
+    case 'mobiles': {
+      // une petite barre et ses deux pierres
+      const bar = new THREE.BoxGeometry(0.7, 0.05, 0.05);
+      const a = new THREE.SphereGeometry(0.11, 10, 8).translate(-0.3, -0.16, 0);
+      const b = new THREE.SphereGeometry(0.16, 10, 8).translate(0.2, -0.2, 0);
+      return mergeGeometries([bar.toNonIndexed(), a.toNonIndexed(), b.toNonIndexed()])!;
+    }
   }
 }
 
