@@ -335,8 +335,10 @@ la mer : un bassin au centre, six alcôves en cercle, une par langage.
   (octaèdre de lumière, billet plié, cube d'ombre, bille, cristal de racine, tube).
 - **Une énigme tirée au hasard** s'y forme (`src/core/echo/generate.ts`, dans un Worker) : construite
   à rebours, validée par le solveur du langage (solution unique, nombre de gestes voulu).
-- **Trois pierres à côté** (petite, moyenne, grande) : on s'y tient un instant, une énigme de cette
-  taille se forme ; un anneau d'or marque la taille choisie.
+- **Trois pierres à côté** (petite, moyenne, grande) : on s'y tient un instant (l'anneau d'or
+  grandit jusqu'à l'entourer), une NOUVELLE énigme de cette taille se forme, toujours, même sur la
+  pierre de la taille déjà choisie : c'est ainsi qu'on en demande une autre quand celle-ci ne plaît
+  pas. Une énigme ne disparaît jamais d'elle-même : on peut se tromper et recommencer sans fin.
 - **Résolue** : étincelles, un cristal de la couleur du langage pousse aux parois, et une nouvelle
   énigme se forme. Le cœur du bassin brille à mesure que la grotte se remplit.
 - Ce n'est pas la progression : rien ne compte pour le 100 % ni pour le bilan. L'aide (H) y marche.
