@@ -318,7 +318,7 @@ export function buildPlaza(colliders: Colliders): { group: THREE.Group; crystal:
 }
 
 /** Le phare au sommet de l'île : repère visible de partout. */
-export function buildLighthouse(colliders: Colliders): { group: THREE.Group; lamp: THREE.Mesh } {
+export function buildLighthouse(colliders: Colliders): { group: THREE.Group; lamp: THREE.Mesh; setDoor: (open: number) => void } {
   const g = new THREE.Group();
   g.name = 'phare';
   const y = heightAt(LIGHTHOUSE.x, LIGHTHOUSE.z);
@@ -346,6 +346,33 @@ export function buildLighthouse(colliders: Colliders): { group: THREE.Group; lam
   const dome = new THREE.Mesh(new THREE.ConeGeometry(2.6, 2.4, 8), stoneMaterial('#c96f5a'));
   dome.position.y = 31.8;
   g.add(dome);
+  // la porte du phare (zone 8) : sur une face de la base octogonale ; elle s'ouvre sur une lueur
+  const door = new THREE.Group();
+  const face = Math.PI / 8;
+  door.position.set(Math.sin(face) * 6.32, 0.5, Math.cos(face) * 6.32);
+  door.rotation.set(0, face, 0);
+  const inner = new THREE.Group();
+  inner.rotation.x = -0.32; // la base s'évase : la porte suit sa pente
+  door.add(inner);
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.6, 0.2), stoneMaterial('#8a7e70'));
+  frame.position.set(0, 1.3, -0.05);
+  inner.add(frame);
+  const glowMat = new THREE.MeshBasicMaterial({ color: '#1b1612' });
+  const opening = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.2), glowMat);
+  opening.position.set(0, 1.15, 0.06);
+  inner.add(opening);
+  const leafPivot = new THREE.Group();
+  leafPivot.position.set(-0.6, 0, 0.09);
+  const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.2, 0.08), new THREE.MeshStandardMaterial({ color: '#5a3f2c', roughness: 0.8, flatShading: true }));
+  leaf.position.set(0.6, 1.15, 0);
+  leafPivot.add(leaf);
+  for (const by of [0.5, 1.8]) {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.08, 0.1), new THREE.MeshStandardMaterial({ color: '#2e2a28', metalness: 0.6, roughness: 0.4 }));
+    band.position.set(0.6, by, 0.01);
+    leafPivot.add(band);
+  }
+  inner.add(leafPivot);
+  g.add(door);
   g.traverse((o) => {
     if (o instanceof THREE.Mesh) {
       o.castShadow = true;
@@ -353,5 +380,11 @@ export function buildLighthouse(colliders: Colliders): { group: THREE.Group; lam
     }
   });
   colliders.addCircle(LIGHTHOUSE.x, LIGHTHOUSE.z, 7);
-  return { group: g, lamp };
+  const dark = new THREE.Color('#1b1612');
+  const warm = new THREE.Color('#ffd28a');
+  const setDoor = (k: number) => {
+    leafPivot.rotation.y = -k * 1.9;
+    glowMat.color.copy(dark).lerp(warm, k);
+  };
+  return { group: g, lamp, setDoor };
 }

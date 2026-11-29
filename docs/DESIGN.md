@@ -312,6 +312,28 @@ l'Île du Ciel (12 gestes), et un pupitre de racines à deux lumières au fond d
 grotte (14 tuiles indécises). Les lanternes de la première fin attendent les sept de l'île ;
 l'irisation du faisceau, les neuf.
 
+## 6 sexies bis. L'Observatoire, en haut du phare (les mobiles)
+
+Quand la Bulle a répondu (la Grande Écluse), **la porte du phare s'ouvre** : une porte de bois sur
+une face de sa base, qui pivote sur une lueur chaude. On entre (fondu) : la chambre du gardien, tout
+en haut, une salle ronde au plancher de bois sous un **dôme de verre** par lequel on voit le ciel
+(derrière les murs, on ne dessine rien d'autre). Cartes du ciel au mur, un télescope, des appliques.
+
+**Langage : l'équilibre.** Des barres de bois suspendues les unes aux autres ; des crochets à des
+distances entières (des encoches les comptent) ; des pierres de poids 1 à 4 (plus grosses, plus
+sombres, et autant de points blancs que leur poids). Une barre **penche du côté lourd** et se
+balance ; elle se cale et s'éclaire d'or quand Σ poids × distance = 0 (une barre fille pèse tout ce
+qu'elle porte ; une barre vide ne compte pas). Le geste : cliquer une pierre (elle se soulève et
+brille), puis un crochet (ou le panier) ; si le crochet est pris, les deux pierres échangent ;
+clic droit : on repose la pierre. Aide : la pierre à prendre, puis le crochet.
+
+Six mobiles sur potences en cercle (de la leçon « le lourd près du fil, le léger loin » à huit
+pierres sur trois barres), et **le Grand Mobile** qui pend du sommet du dôme : cinq barres sur trois
+étages, neuf pierres. Quand il tient droit : la salle s'embrase, on lève les yeux le long du mobile
+jusqu'au ciel, et la dernière lettre du gardien (« Tout tient »). Trois billets dans la salle.
+Les énigmes sont générées (`scripts/mobile-gen.ts`) puis choisies : solution unique, barres d'un
+même étage sans chevauchement (lisibles en 3D).
+
 ## 6 septies. Le 100 % : la barque de papier
 
 Quand tout est résolu, les 79 énigmes et les neuf éclats, une **barque de papier** dorée attend au

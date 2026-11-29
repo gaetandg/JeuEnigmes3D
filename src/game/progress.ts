@@ -38,6 +38,8 @@ export interface SaveData {
   bubble?: boolean;
   /** le 100 % : la barque de papier est partie au large */
   departed?: boolean;
+  /** on est entré dans l'Observatoire (en haut du phare) */
+  observatory?: boolean;
   /** la Grotte des Échos : énigmes résolues par langage, taille choisie par alcôve */
   echo?: { counts: Record<string, number>; tiers: Record<string, number>; visited?: boolean };
   settings?: Settings;
@@ -62,7 +64,7 @@ export function loadSave(): SaveData {
         return out;
       };
       const echo = d?.echo && typeof d.echo === 'object' ? { counts: nums(d.echo.counts), tiers: nums(d.echo.tiers), visited: d.echo.visited === true } : undefined;
-      return { solved, states, player, settings, playTime, notes, sky: d?.sky === true, deep: d?.deep === true, bubble: d?.bubble === true, departed: d?.departed === true, echo };
+      return { solved, states, player, settings, playTime, notes, sky: d?.sky === true, deep: d?.deep === true, bubble: d?.bubble === true, departed: d?.departed === true, observatory: d?.observatory === true, echo };
     }
   } catch {
     /* stockage indisponible */

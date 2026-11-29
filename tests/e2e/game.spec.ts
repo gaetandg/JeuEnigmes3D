@@ -30,7 +30,7 @@ test.beforeEach(async ({ page }) => {
 test('le jeu démarre sans erreur et seul le premier panneau est allumé', async ({ page }) => {
   await boot(page);
   const panels = await page.evaluate(() => window.__game.panels());
-  expect(panels).toHaveLength(88);
+  expect(panels).toHaveLength(95);
   expect(panels.filter((p) => p.powered && !p.id.startsWith('eclat-')).map((p) => p.id)).toEqual(['a1']);
   await page.screenshot({ path: 'test-results/depart.png' });
   expect(errors).toEqual([]);
@@ -881,5 +881,73 @@ test("la Grotte des Échos : un rocher creux, des énigmes tirées au hasard, sa
   const out = await page.evaluate(() => window.__game.player());
   expect(out.y).toBeGreaterThan(0);
   expect(Math.hypot(out.x - -104.5, out.z - -10)).toBeLessThan(1);
+  expect(errors).toEqual([]);
+});
+
+test("l'Observatoire : la porte du phare s'ouvre après la Bulle, les mobiles se tiennent droits", async ({ page }) => {
+  test.setTimeout(240_000);
+  await boot(page);
+  const panel = async (id: string) => (await page.evaluate(() => window.__game.panels())).find((p) => p.id === id)!;
+  // avant la Grande Écluse : la porte est fermée, on n'entre pas
+  const door = { x: Math.sin(Math.PI / 8) * 7.7, z: -112 + Math.cos(Math.PI / 8) * 7.7 };
+  await page.evaluate((d) => {
+    window.__game.teleport(d.x, d.z, Math.PI / 8, 0);
+    window.__game.advance(0.1);
+    window.__game.advance(2);
+  }, door);
+  expect((await page.evaluate(() => window.__game.player())).y).toBeLessThan(100);
+  // la Bulle a répondu : la porte s'ouvre, elle mène en haut du phare
+  await page.evaluate(() => {
+    window.__game.cheat('before', 'm1');
+    window.__game.advance(3);
+  });
+  expect((await panel('m1')).powered).toBe(true);
+  await page.evaluate((d) => {
+    window.__game.teleport(d.x, d.z, Math.PI / 8, 0);
+    window.__game.advance(0.1);
+    window.__game.advance(2);
+  }, door);
+  expect((await page.evaluate(() => window.__game.player())).y).toBeGreaterThan(140);
+  expect((await page.evaluate(() => window.__game.map())).observatory).toBe(true);
+  // m1 : prendre une pierre, l'accrocher ; clic droit : on la repose
+  await page.evaluate(() => {
+    window.__game.view('m1');
+    window.__game.advance(0.3);
+  });
+  expect(await page.evaluate(() => window.__game.interact('m1', 1))).toBe('ok'); // prendre la pierre de 2
+  expect(await page.evaluate(() => window.__game.interact('m1', 1, true))).toBe('ok'); // la reposer
+  expect(await page.evaluate(() => window.__game.interact('m1', 2 + 1))).toBe('denied'); // le crochet est vide, on ne tient rien
+  expect(await page.evaluate(() => window.__game.interact('m1', 1))).toBe('ok');
+  expect(await page.evaluate(() => window.__game.interact('m1', 2 + 1))).toBe('ok'); // au crochet +1 : ça penche
+  await page.evaluate(() => window.__game.advance(1));
+  await page.screenshot({ path: 'test-results/mobile-penche.png' });
+  expect((await panel('m1')).solved).toBe(false);
+  expect(await page.evaluate(() => window.__game.interact('m1', 0))).toBe('ok'); // la pierre de 1…
+  expect(await page.evaluate(() => window.__game.interact('m1', 2 + 0))).toBe('ok'); // … au crochet -2 : droit
+  await page.evaluate(() => window.__game.advance(2));
+  expect((await panel('m1')).solved).toBe(true);
+  await page.screenshot({ path: 'test-results/mobile-droit.png' });
+  expect((await panel('m2')).powered).toBe(true);
+  // le Grand Mobile (via le mode test)
+  await page.evaluate(() => {
+    window.__game.cheat('before', 'grand-mobile');
+    window.__game.solve('grand-mobile');
+    window.__game.advance(1);
+  });
+  expect((await panel('grand-mobile')).solved).toBe(true);
+  await page.evaluate(() => {
+    window.__game.view('grand-mobile');
+    window.__game.advance(0.5);
+  });
+  await page.screenshot({ path: 'test-results/grand-mobile.png' });
+  // la porte de la salle ramène au pied du phare
+  await page.evaluate(() => {
+    window.__game.teleport(2.6, -430 + 10.9, 0, 0);
+    window.__game.advance(0.1);
+    window.__game.advance(2);
+  });
+  const out = await page.evaluate(() => window.__game.player());
+  expect(out.y).toBeLessThan(100);
+  expect(Math.hypot(out.x - Math.sin(Math.PI / 8) * 10.5, out.z - (-112 + Math.cos(Math.PI / 8) * 10.5))).toBeLessThan(1);
   expect(errors).toEqual([]);
 });

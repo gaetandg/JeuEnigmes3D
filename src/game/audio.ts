@@ -557,6 +557,15 @@ export class Audio {
     this.tone(587.33, t + 1.3, 2.4, 0.03, 'sine');
   }
 
+  /** On accroche une pierre : un « toc » de bois, et une note plus grave pour une pierre plus lourde. */
+  placeStone(w: number): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    this.tone(260, t, 0.08, 0.1, 'triangle', false);
+    this.tone([784, 587.33, 440, 329.63][Math.max(0, Math.min(3, w - 1))]!, t + 0.02, 0.9, 0.05, 'sine');
+  }
+
   /** Un cristal s'allume : une note de carillon propre à sa couleur. */
   crystal(color: number): void {
     const ctx = this.ctx;
