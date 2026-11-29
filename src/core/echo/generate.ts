@@ -17,6 +17,8 @@ import { analyze, initialState, parsePuzzle, simulate, stateToGrid } from '../li
 import type { LightPuzzleDef } from '../light/index.ts';
 import { SHAPES, checkShadow, parseShadow, shadowSearch, solveShadow, startState } from '../shadow/index.ts';
 import type { ShadowObjectDef, ShadowPuzzleDef, Wall } from '../shadow/index.ts';
+import { generateMobile } from '../mobile/index.ts';
+import type { MobileGenOptions, MobilePuzzleDef } from '../mobile/index.ts';
 
 export type Rng = () => number;
 /** 0 : petite ; 1 : moyenne ; 2 : grande */
@@ -475,9 +477,22 @@ export function generateShadow(rnd: Rng, tier: Tier): ShadowPuzzleDef | null {
   return def;
 }
 
+// ── Mobiles ───────────────────────────────────────────────────────────────
+
+const MOBILE_TIERS: MobileGenOptions[] = [
+  { bars: 1, depth: 1, hooks: [3, 3], reach: 3, maxW: 2, fixedMax: 0, minFree: 2 },
+  { bars: 2, depth: 2, hooks: [2, 3], reach: 3, maxW: 3, fixedMax: 1, minFree: 4 },
+  { bars: 3, depth: 3, hooks: [2, 3], reach: 4, maxW: 4, fixedMax: 2, minFree: 6 },
+];
+
+/** Une structure et une solution tirées au hasard, gardées si la solution est unique. */
+export function generateMobiles(rnd: Rng, tier: Tier): MobilePuzzleDef | null {
+  return generateMobile(rnd, MOBILE_TIERS[tier]!, 'echo-mobiles');
+}
+
 // ── l'appel commun ────────────────────────────────────────────────────────
 
-export type EchoKind = 'lumiere' | 'pliage' | 'ombres' | 'inclinaison' | 'racines' | 'vases';
+export type EchoKind = 'lumiere' | 'pliage' | 'ombres' | 'inclinaison' | 'racines' | 'vases' | 'mobiles';
 
 export type EchoDef =
   | { kind: 'racines'; def: RootPuzzleDef }
@@ -485,7 +500,8 @@ export type EchoDef =
   | { kind: 'inclinaison'; def: TiltPuzzleDef }
   | { kind: 'pliage'; def: FoldPuzzleDef }
   | { kind: 'lumiere'; def: LightPuzzleDef }
-  | { kind: 'ombres'; def: ShadowPuzzleDef };
+  | { kind: 'ombres'; def: ShadowPuzzleDef }
+  | { kind: 'mobiles'; def: MobilePuzzleDef };
 
 const GENERATORS = {
   racines: generateRoots,
@@ -494,6 +510,7 @@ const GENERATORS = {
   pliage: generateFold,
   lumiere: generateLight,
   ombres: generateShadow,
+  mobiles: generateMobiles,
 } as const;
 
 /**
