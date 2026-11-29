@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { ZONE8, ZONE8_GRAND } from '../../src/puzzles/zone8.ts';
+import { fitsSideBySide, isSolved as mobileSolved, parseMobile, solveMobile } from '../../src/core/mobile/index.ts';
 import { analyze, initialState, parsePuzzle, simulate } from '../../src/core/light/index.ts';
 import { ZONE1, ZONE1_TOWERS } from '../../src/puzzles/zone1.ts';
 import { ZONE2, ZONE2_GRAND_PLI } from '../../src/puzzles/zone2.ts';
@@ -176,4 +178,23 @@ describe('zone 5 — l\'Île du Ciel (inclinaison)', () => {
       expect(solveTilt(p).minMoves).toBe(def.moves);
     });
   }
+});
+
+describe('zone 8 — les Mobiles, validés par le solveur', () => {
+  const all = [...ZONE8, ZONE8_GRAND];
+  it('les identifiants sont uniques', () => {
+    expect(new Set(all.map((p) => p.id)).size).toBe(all.length);
+  });
+  for (const def of all) {
+    it(`${def.id} : pas résolu au départ, une seule solution, lisible (barres sans chevauchement)`, () => {
+      const p = parseMobile(def);
+      expect(mobileSolved(p, p.start)).toBe(false);
+      expect(solveMobile(p, 3).count).toBe(1);
+      expect(fitsSideBySide(def.bars)).toBe(true);
+    });
+  }
+  it('de plus en plus de pierres', () => {
+    const n = all.map((d) => d.stones.length);
+    for (let i = 1; i < n.length; i++) expect(n[i]).toBeGreaterThanOrEqual(n[i - 1]!);
+  });
 });
