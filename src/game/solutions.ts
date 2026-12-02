@@ -11,6 +11,7 @@ import type { RootPuzzleDef } from '../core/roots/index.ts';
 import { parseVases, solveVases } from '../core/vases/index.ts';
 import type { VasePuzzleDef } from '../core/vases/index.ts';
 import { parseMobile, solveMobile } from '../core/mobile/index.ts';
+import { STONE_NAMES } from '../render/stoneColors.ts';
 import type { MobilePuzzleDef } from '../core/mobile/index.ts';
 import { ZONE1, ZONE1_TOWERS } from '../puzzles/zone1.ts';
 import { ZONE2, ZONE2_GRAND_PLI } from '../puzzles/zone2.ts';
@@ -30,6 +31,8 @@ export interface SolutionGroup {
   group: string;
   /** comment lire les positions et les gestes de ce langage */
   legend: string;
+  /** une ligne par étape (sinon : à la suite) */
+  multiline?: boolean;
   items: { id: string; label: string; steps: string[] }[];
 }
 
@@ -142,27 +145,37 @@ export function vaseSteps(def: VasePuzzleDef): string[] {
   });
 }
 
-const notch = (d: number) => `${Math.abs(d)} cran${Math.abs(d) > 1 ? 's' : ''} à ${d < 0 ? 'gauche' : 'droite'}`;
-
-/** Une barre nommée par l'endroit où elle pend : « la barre du haut », « la barre pendue à 2 crans à gauche »… */
-function barName(bars: { parent: number | null; at: number }[], b: number): string {
-  const bar = bars[b]!;
-  if (bar.parent === null) return 'barre du haut';
-  const up = bars[bar.parent]!.parent === null ? '' : ` de la ${barName(bars, bar.parent)}`;
-  return `barre pendue à ${notch(bar.at)}${up}`;
-}
-
+/**
+ * Un mobile résolu, barre par barre : ses crochets de gauche à droite, la couleur de la pierre
+ * qui y pend ou « rien » ; « | » marque le point d'attache de la barre.
+ */
 export function mobileSteps(def: MobilePuzzleDef): string[] {
   const p = parseMobile(def);
   // la solution : le poids voulu à chaque crochet (0 : vide) ; les pierres d'un même poids se valent
   const sol = solveMobile(p, 1).solution;
   if (!sol) return ['(aucune solution trouvée)'];
+  const depth = (b: number): number => (p.bars[b]!.parent === null ? 0 : depth(p.bars[b]!.parent!) + 1);
+  const xOf = (b: number): number => (p.bars[b]!.parent === null ? 0 : xOf(p.bars[b]!.parent!) + p.bars[b]!.at);
+  const levels = Math.max(...p.bars.map((_, b) => depth(b))) + 1;
+  const levelName = (l: number) => (l === 0 ? 'du haut' : l === levels - 1 ? 'du bas' : levels > 3 ? `de l'étage ${l + 1}` : 'du milieu');
+  const SIDES: Record<number, string[]> = { 1: [''], 2: ['à gauche', 'à droite'], 3: ['à gauche', 'au centre', 'à droite'] };
   const glued = new Set(p.start.filter((_, i) => p.fixed[i]));
-  return sol
-    .map((w, h) => ({ w, h, hook: p.hooks[h]! }))
-    .filter(({ w, h }) => w > 0 && !glued.has(h))
-    .sort((a, b) => a.hook.bar - b.hook.bar || a.hook.d - b.hook.d)
-    .map(({ w, hook }) => `pierre de ${w} point${w > 1 ? 's' : ''} → ${barName(p.bars, hook.bar)} : ${notch(hook.d)}`);
+  const out: string[] = [];
+  for (let l = 0; l < levels; l++) {
+    const row = p.bars.map((_, b) => b).filter((b) => depth(b) === l).sort((a, b) => xOf(a) - xOf(b));
+    row.forEach((b, k) => {
+      const side = SIDES[row.length]?.[k] ?? `n° ${k + 1} depuis la gauche`;
+      const hooks = p.bars[b]!.hooks.slice().sort((a, c) => p.hooks[a]!.d - p.hooks[c]!.d);
+      const name = (h: number) => {
+        const w = sol[h] ?? 0;
+        return w > 0 ? `${STONE_NAMES[w - 1] ?? `${w} points`}${glued.has(h) ? '*' : ''}` : 'rien';
+      };
+      const left = hooks.filter((h) => p.hooks[h]!.d < 0).map(name);
+      const right = hooks.filter((h) => p.hooks[h]!.d > 0).map(name);
+      out.push(`barre ${levelName(l)}${side ? ` ${side}` : ''} : ${left.join(' / ') || '—'} | ${right.join(' / ') || '—'}`);
+    });
+  }
+  return out;
 }
 
 const GRID = 'L = ligne (1 = au fond), C = colonne (1 = à gauche), vu de là où l\'on se tient.';
@@ -210,7 +223,8 @@ export function allSolutions(): SolutionGroup[] {
     },
     {
       group: 'Zone 8 · Observatoire',
-      legend: 'Crans comptés depuis le point d\'attache de chaque barre ; les pierres d\'un même poids se valent.',
+      multiline: true,
+      legend: 'Chaque barre, ses crochets de gauche à droite (| : son point d\'attache) : la pierre qui y pend (blanc 1 point, bleu 2, ocre 3, violet 4) ou rien ; * : pierre collée, déjà en place.',
       items: [...ZONE8.map((d) => item(d.id, d.id, mobileSteps(d))), item(ZONE8_GRAND.id, 'Grand Mobile', mobileSteps(ZONE8_GRAND))],
     },
     {
