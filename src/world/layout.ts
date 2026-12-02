@@ -367,13 +367,17 @@ export const ECHO_MODULES: { kind: EchoLang; x: number; z: number; yaw: number; 
   const r = 8.2;
   return { kind, unlock, a, x: ECHO.x + Math.cos(a) * r, z: ECHO.z + Math.sin(a) * r, yaw: Math.atan2(Math.cos(a), Math.sin(a)) };
 });
-/** les trois pierres de taille d'une alcôve (petite, moyenne, grande), sur le côté */
-export function echoStones(m: { x: number; z: number; a: number }): { x: number; z: number; r: number }[] {
-  const tx = -Math.sin(m.a);
-  const tz = Math.cos(m.a);
-  const rx = -Math.cos(m.a);
-  const rz = -Math.sin(m.a);
-  return [0.3, 0.42, 0.54].map((r, k) => ({ x: m.x + tx * (1.9 + k * 0.95) + rx * 0.7, z: m.z + tz * (1.9 + k * 0.95) + rz * 0.7, r }));
+/**
+ * Le pupitre des tailles d'une alcôve : au pied de son énigme, du côté où l'on se tient (vers
+ * l'extérieur), un peu sur la droite pour ne pas la cacher.
+ */
+export function echoConsole(m: { x: number; z: number; a: number }): { x: number; z: number } {
+  // vers l'extérieur (là où se tient le joueur), et sa droite quand il regarde l'énigme
+  const ox = Math.cos(m.a);
+  const oz = Math.sin(m.a);
+  const rx = Math.sin(m.a);
+  const rz = -Math.cos(m.a);
+  return { x: m.x + ox * 0.95 + rx * 0.75, z: m.z + oz * 0.95 + rz * 0.75 };
 }
 
 // ── Zone 8 : l'Observatoire, en haut du phare (les Mobiles) ──────────────

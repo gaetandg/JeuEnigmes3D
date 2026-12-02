@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { ECHO, ECHO_EXIT, ECHO_MODULES, ECHO_MOUTH, echoStones } from './layout.ts';
+import { ECHO, ECHO_EXIT, ECHO_MODULES, ECHO_MOUTH, echoConsole } from './layout.ts';
 import type { EchoLang } from './layout.ts';
 import { heightAt } from './terrain.ts';
 import { stoneMaterial } from './props.ts';
@@ -28,7 +28,11 @@ export interface EchoWorld {
   /** un langage maîtrisé : son emblème s'allume */
   setUnlocked(kind: EchoLang, on: boolean): void;
   /** la pierre de taille choisie (0 petite, 1 moyenne, 2 grande) s'éclaire */
-  setTier(kind: EchoLang, tier: number, grow?: number): void;
+  setTier(kind: EchoLang, tier: number): void;
+  /** les boutons de taille (à viser) : userData = { echo: langage, tier } */
+  buttons: THREE.Mesh[];
+  /** le bouton survolé s'éclaire */
+  hoverButton(b: THREE.Mesh | null): void;
   /** les cristaux des parois : un par énigme résolue, de la couleur de son langage */
   setCrystals(counts: Record<EchoLang, number>): void;
   /** une énigme vient d'être résolue ici : l'emblème rayonne un instant */
@@ -155,9 +159,11 @@ export function buildEchoCave(colliders: Colliders): EchoWorld {
 
   // les alcôves : un emblème au-dessus de chaque module, trois pierres de taille à côté
   const emblems = new Map<EchoLang, { mesh: THREE.Mesh; mat: THREE.MeshStandardMaterial; on: boolean; pulseAt: number; baseY: number }>();
-  const markers = new Map<EchoLang, { ring: THREE.Mesh; stones: { x: number; z: number; r: number }[] }>();
-  const stoneMat = stoneMaterial('#b9b0c4');
-  const ringMat = new THREE.MeshBasicMaterial({ color: '#ffd36b', toneMapped: false });
+  // les pupitres des tailles : trois boutons ronds (petit, moyen, grand), au pied de chaque énigme
+  const consoles = new Map<EchoLang, { group: THREE.Group; buttons: THREE.Mesh[]; mats: THREE.MeshStandardMaterial[] }>();
+  const buttons: THREE.Mesh[] = [];
+  const consoleMat = stoneMaterial('#b9b0c4');
+  const dotMat = new THREE.MeshBasicMaterial({ color: '#fffaf0' });
   for (const m of ECHO_MODULES) {
     const mat = new THREE.MeshStandardMaterial({ color: '#6d6675', roughness: 0.4, flatShading: true, emissive: '#000000', side: THREE.DoubleSide });
     const mesh = new THREE.Mesh(emblemGeometry(m.kind), mat);
@@ -174,20 +180,55 @@ export function buildEchoCave(colliders: Colliders): EchoWorld {
     rug.receiveShadow = true;
     interior.add(rug);
     colliders.addCircle(m.x, m.z, 0.95);
-    // les trois pierres : petite, moyenne, grande
-    const stones = echoStones(m);
-    for (const s of stones) {
-      const st = new THREE.Mesh(new THREE.CylinderGeometry(s.r, s.r * 1.1, 0.12, 14), stoneMat);
-      st.position.set(s.x, ECHO.y + 0.06, s.z);
-      st.receiveShadow = true;
-      interior.add(st);
-    }
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.06, 6, 28), ringMat);
-    ring.rotation.x = Math.PI / 2;
-    ring.visible = false;
-    interior.add(ring);
-    markers.set(m.kind, { ring, stones });
+    // le pupitre : un pied de pierre, un plateau penché vers soi, trois boutons de gauche à droite
+    const c = echoConsole(m);
+    const cg = new THREE.Group();
+    cg.position.set(c.x, ECHO.y, c.z);
+    cg.rotation.y = m.yaw; // son avant (+z) vers le joueur, sa droite (+x) à la droite du joueur
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.18, 0.62, 8), consoleMat);
+    foot.position.y = 0.31;
+    cg.add(foot);
+    const plate = new THREE.Group();
+    plate.position.y = 0.66;
+    plate.rotation.x = 0.55; // penché vers le joueur
+    cg.add(plate);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.06, 0.28), consoleMat);
+    plate.add(top);
+    const mats: THREE.MeshStandardMaterial[] = [];
+    const btns: THREE.Mesh[] = [];
+    [0.055, 0.075, 0.095].forEach((r, tier) => {
+      const bmat = new THREE.MeshStandardMaterial({ color: '#8f86a0', roughness: 0.4, emissive: '#000000' });
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.05, 0.045, 18), bmat);
+      b.position.set((tier - 1) * 0.2, 0.045, 0);
+      b.userData = { echo: m.kind, tier };
+      plate.add(b);
+      // autant de points que la taille (1, 2, 3)
+      for (let d = 0; d <= tier; d++) {
+        const dot = new THREE.Mesh(new THREE.CircleGeometry(r * 0.16, 8), dotMat);
+        dot.rotation.x = -Math.PI / 2;
+        dot.position.set((tier - 1) * 0.2 + (d - tier / 2) * r * 0.45, 0.069, 0);
+        plate.add(dot);
+      }
+      mats.push(bmat);
+      btns.push(b);
+      buttons.push(b);
+    });
+    cg.visible = false;
+    interior.add(cg);
+    colliders.addCircle(c.x, c.z, 0.25);
+    consoles.set(m.kind, { group: cg, buttons: btns, mats });
   }
+  let hovered: THREE.Mesh | null = null;
+  const chosen = new Map<EchoLang, number>();
+  const paintConsole = (kind: EchoLang) => {
+    const k = consoles.get(kind)!;
+    k.mats.forEach((mat, tier) => {
+      const on = chosen.get(kind) === tier;
+      const hot = hovered === k.buttons[tier];
+      mat.color.set(on ? '#ffd36b' : '#8f86a0');
+      mat.emissive.set(hot ? '#6a5520' : on ? '#7a5410' : '#000000');
+    });
+  };
 
   // la pierre du retour
   const exitGlow = new THREE.MeshBasicMaterial({ color: '#d9c8ff', transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
@@ -226,20 +267,23 @@ export function buildEchoCave(colliders: Colliders): EchoWorld {
   return {
     outside,
     interior,
+    buttons,
+    hoverButton(b) {
+      const before = hovered;
+      hovered = b;
+      for (const x of [before, b]) if (x) paintConsole(x.userData.echo as EchoLang);
+    },
     setUnlocked(kind, on) {
+      consoles.get(kind)!.group.visible = on;
       const e = emblems.get(kind)!;
       e.on = on;
       e.mat.color.set(on ? ECHO_COLORS[kind] : '#6d6675');
       e.mat.emissive.set(on ? ECHO_COLORS[kind] : '#000000');
       e.mat.emissiveIntensity = on ? 0.45 : 0;
     },
-    setTier(kind, tier, grow = 1) {
-      const mk = markers.get(kind)!;
-      const s = mk.stones[tier]!;
-      mk.ring.visible = true;
-      // pendant qu'on se tient sur une pierre, l'anneau grandit jusqu'à l'entourer
-      mk.ring.scale.setScalar((s.r + 0.1) * Math.max(0.05, grow));
-      mk.ring.position.set(s.x, ECHO.y + 0.14, s.z);
+    setTier(kind, tier) {
+      chosen.set(kind, tier);
+      paintConsole(kind);
     },
     setCrystals(counts) {
       // un cristal par énigme résolue, les couleurs des langages mêlées

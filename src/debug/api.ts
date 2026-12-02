@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ECHO_MODULES, echoStones } from '../world/layout.ts';
+import { ECHO_MODULES, echoConsole } from '../world/layout.ts';
 import type { EchoLang } from '../world/layout.ts';
 import type { Game } from '../game/Game.ts';
 import { CADRAN, FINAL_PANELS, FOLD_PANELS, GRAND_PLI, PANELS, SHADOW_PANELS, TOWERS } from '../world/layout.ts';
@@ -102,8 +102,12 @@ export function exposeDebugApi(game: Game): void {
       }),
     }),
     echoTier: (kind: EchoLang, tier: 0 | 1 | 2) => game.echo.setTier(kind, tier),
-    /** où sont les pierres de taille d'une alcôve (petite, moyenne, grande) */
-    echoStones: (kind: EchoLang) => echoStones(ECHO_MODULES.find((m) => m.kind === kind)!),
+    /** où est le pupitre des tailles d'une alcôve (au pied de son énigme) */
+    echoConsole: (kind: EchoLang) => echoConsole(ECHO_MODULES.find((m) => m.kind === kind)!),
+    /** viser un bouton de taille (0 petit, 1 moyen, 2 grand) */
+    aimEcho: (kind: EchoLang, tier: number) => game.aimAtEchoButton(kind, tier),
+    /** le bouton de taille visé (null : aucun) */
+    hoveredEcho: () => (game.hoveredEcho ? { kind: game.hoveredEcho.userData.echo as string, tier: game.hoveredEcho.userData.tier as number } : null),
     /** la barque du 100 % : là, visée, en route, partie */
     boat: () => ({ waiting: game.boat.waiting, hovered: game.hoveredBoat, depart: !!game.depart, departed: !!game.save.departed, everything: game.everything }),
     aimBoat: () => game.aimAtBoat(),

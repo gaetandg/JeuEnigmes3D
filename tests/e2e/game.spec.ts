@@ -836,35 +836,32 @@ test("la Grotte des Échos : un rocher creux, des énigmes tirées au hasard, sa
     const m = window.__game.echo().modules.find((x) => x.kind === 'lumiere')!;
     return m.id !== null && !m.solved;
   }, null, { timeout: 20_000 });
-  // la grande pierre : on s'y tient un instant, une grande énigme se forme
-  const stones = await page.evaluate(() => window.__game.echoStones('lumiere'));
-  await page.evaluate((s) => {
-    window.__game.teleport(s.x, s.z, 0, 0);
-    window.__game.advance(1);
-  }, stones[2]!);
-  expect((await mod('lumiere')).tier).toBe(2);
-  await page.waitForFunction(() => window.__game.echo().modules.find((x) => x.kind === 'lumiere')!.id !== null, null, { timeout: 20_000 });
-  // une autre énigme, même taille, quand celle-ci ne plaît pas : on remonte sur la pierre
-  // (un passage trop bref ne change rien ; rien n'est compté comme résolu)
-  await page.waitForFunction(() => window.__game.echo().modules.find((x) => x.kind === 'lumiere')!.gen >= 3, null, { timeout: 20_000 });
+  // au pied de l'énigme, trois boutons de taille : on vise le grand, on clique
+  await page.waitForFunction(() => window.__game.echo().modules.find((x) => x.kind === 'lumiere')!.gen >= 2, null, { timeout: 20_000 });
   const g0 = (await mod('lumiere')).gen;
   await page.evaluate(() => {
-    window.__game.teleport(-300, 266, 0, 0);
+    window.__game.view('echo-lumiere');
     window.__game.advance(0.2);
   });
-  await page.evaluate((s) => {
-    window.__game.teleport(s.x, s.z, 0, 0);
-    window.__game.advance(0.2);
-    window.__game.teleport(-300, 266, 0, 0);
-    window.__game.advance(0.2);
-  }, stones[2]!);
-  await page.waitForTimeout(500);
-  expect((await mod('lumiere')).gen).toBe(g0);
-  await page.evaluate((s) => {
-    window.__game.teleport(s.x, s.z, 0, 0);
-    window.__game.advance(1);
-  }, stones[2]!);
+  const aimed = await page
+    .waitForFunction(() => {
+      window.__game.aimEcho('lumiere', 2);
+      const h = window.__game.hoveredEcho();
+      return !!h && h.kind === 'lumiere' && h.tier === 2;
+    }, null, { timeout: 15_000 })
+    .then(() => true, () => false);
+  expect(aimed).toBe(true);
+  await page.screenshot({ path: 'test-results/echos-boutons.png' });
+  await page.evaluate(() => window.__game.press());
   await page.waitForFunction((g) => window.__game.echo().modules.find((x) => x.kind === 'lumiere')!.gen === g + 1, g0, { timeout: 20_000 });
+  expect(await mod('lumiere')).toMatchObject({ tier: 2, count: 1, solved: false });
+  // le même bouton encore : une autre énigme de la même taille (rien n'est compté comme résolu)
+  await page.waitForFunction(() => {
+    window.__game.aimEcho('lumiere', 2);
+    return window.__game.hoveredEcho()?.tier === 2;
+  }, null, { timeout: 15_000 });
+  await page.evaluate(() => window.__game.press());
+  await page.waitForFunction((g) => window.__game.echo().modules.find((x) => x.kind === 'lumiere')!.gen === g + 2, g0, { timeout: 20_000 });
   expect(await mod('lumiere')).toMatchObject({ tier: 2, count: 1, solved: false });
   // ce n'est pas la progression : le 100 % et le bilan n'en tiennent pas compte
   expect((await page.evaluate(() => window.__game.boat())).everything).toBe(false);
