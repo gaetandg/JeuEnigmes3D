@@ -14,7 +14,7 @@ test('mode test : valider ce qui précède une énigme, puis jusqu\'à une autre
   await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
 
   // le menu de triche est dans l'écran d'accueil / de pause
-  await page.locator('details.cheat summary').click();
+  await page.locator('details.cheat > summary').click();
   await page.locator('[data-cheat="target"]').selectOption('p6');
   await page.locator('[data-cheat="before"]').click();
   // tout ce qui précède p6 est résolu, p6 attend, allumée
@@ -83,7 +83,7 @@ test("mode test : revenir en arrière remet la progression exactement à ce poin
   await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
   await page.evaluate(() => sessionStorage.setItem('keep', '1'));
   // on avance jusqu'au ciel…
-  await page.locator('details.cheat summary').click();
+  await page.locator('details.cheat > summary').click();
   await page.locator('[data-cheat="target"]').selectOption('t3');
   await page.locator('[data-cheat="before"]').click();
   expect(await page.evaluate(() => window.__game.skyRisen())).toBe(true);
@@ -117,7 +117,7 @@ test('mode test : voir une cinématique sans toucher à la progression', async (
   await page.goto('./?debug');
   await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
   const before = await page.evaluate(() => window.__game.player());
-  await page.locator('details.cheat summary').click();
+  await page.locator('details.cheat > summary').click();
   await page.locator('[data-cheat="cinematic"]').selectOption('ile');
   await page.locator('[data-cheat="watch"]').click();
   expect(await page.evaluate(() => window.__game.sequences().rise)).toBe(true);
@@ -165,7 +165,7 @@ test('mode test : se téléporter sans rien changer à la progression, et ressor
   await page.addInitScript(() => localStorage.clear());
   await page.goto('./?debug');
   await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
-  await page.locator('details.cheat summary').click();
+  await page.locator('details.cheat > summary').click();
   // l'atelier
   await page.locator('[data-cheat="place"]').selectOption('atelier');
   await page.locator('[data-cheat="tp"]').click();
@@ -243,7 +243,7 @@ test("le 100 % : une barque de papier attend sur la plage, on la pousse au large
   await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
   // avant le 100 %, pas de barque
   expect((await page.evaluate(() => window.__game.boat())).waiting).toBe(false);
-  await page.locator('details.cheat summary').click();
+  await page.locator('details.cheat > summary').click();
   await page.locator('[data-cheat="every"]').click();
   // tout est résolu, éclats compris : la barque attend au bord de l'eau, et l'on est devant
   const b = await page.evaluate(() => window.__game.boat());
