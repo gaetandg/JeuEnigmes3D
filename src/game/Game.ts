@@ -516,6 +516,11 @@ export class Game {
         this.sparks.burst(at, new THREE.Color('#bfa8ff'), 40, 0.7);
         this.audio.power();
       },
+      eye: () => this.camera.position.clone(),
+      planted: (at, color) => {
+        this.sparks.burst(at, new THREE.Color(color), 28, 0.45);
+        this.audio.plant();
+      },
       persist: () => this.persist(),
     }, (this.save.echo ??= { counts: {}, tiers: {} }), this.colliders);
     this.scene.add(this.echo.world.outside, this.echo.world.interior);
@@ -2168,6 +2173,8 @@ export class Game {
     // la Grotte des Échos : rien ne s'ajoute à la progression ; un cristal pousse, et la suite
     if (isEchoId(id)) {
       this.echo.onSolved(panel);
+      // le regard se relève un peu, pour voir le cristal aller se planter dans la paroi d'en face
+      this.player.guideUp(0.35, 0.6, 1.8);
       this.stuck.delete(id);
       this.helpLevel.delete(id);
       this.gestureHelp.delete(id);

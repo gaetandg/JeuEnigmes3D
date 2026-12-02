@@ -573,6 +573,16 @@ export class Audio {
     this.tone([784, 587.33, 440, 329.63][Math.max(0, Math.min(3, w - 1))]!, t + 0.02, 0.9, 0.05, 'sine');
   }
 
+  /** Un cristal se plante dans la paroi : un petit choc sourd, et un tintement clair qui résonne. */
+  plant(): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    this.tone(120, t, 0.12, 0.1, 'triangle', false);
+    this.tone(1567.98, t + 0.01, 1.4, 0.04, 'sine');
+    this.tone(2349.32, t + 0.01, 0.6, 0.015, 'sine');
+  }
+
   /** Un cristal s'allume : une note de carillon propre à sa couleur. */
   crystal(color: number): void {
     const ctx = this.ctx;
