@@ -3,11 +3,10 @@ import { isSolved, pour, solveVases } from '../core/vases/index.ts';
 import type { VasePuzzle } from '../core/vases/index.ts';
 import { heightAt } from '../world/terrain.ts';
 import { stoneMaterial } from '../world/props.ts';
-import type { InteractResult, PuzzleView } from './puzzleView.ts';
+import type { GestureHint, InteractResult, PuzzleView } from './puzzleView.ts';
 import { pulse } from './hints.ts';
 import { ringAround } from './goalRings.ts';
 import { mergeMeshes, mergeStatic } from './merge.ts';
-import { actionIconMaterial } from './inputIcons.ts';
 
 export interface VasePlacement {
   x: number;
@@ -171,13 +170,6 @@ export class VaseView implements PuzzleView {
       // sens : une flèche sur le tuyau (deux pour un tuyau à double sens)
       const arrowGeo = new THREE.ConeGeometry(u * 0.28, u * 0.6, 8);
       const dir = Math.sign(xs[p.b]! - xs[p.a]!) || 1;
-      // au survol de la vanne, le geste de chaque sens est dessiné au-dessus de sa flèche :
-      // [vers b, vers a]
-      const lift = new THREE.Vector3(0, u * 2.0, 0);
-      this.arrowsAt.set(k, [
-        mid.clone().add(new THREE.Vector3(dir * u * 1.4, 0, 0)).add(lift),
-        mid.clone().add(new THREE.Vector3(-dir * u * 1.4, 0, 0)).add(lift),
-      ]);
       // double sens : une flèche de chaque côté ; sens unique : trois flèches dorées, toutes vers b
       const arrows: [number, number][] = p.oneWay ? [[-1, 1], [0, 1], [1, 1]] : [[1, 1], [-1, -1]];
       for (const [at, side] of arrows) {
@@ -204,12 +196,6 @@ export class VaseView implements PuzzleView {
     reset.userData = { panel: this, k: puzzle.pipes.length };
     this.group.add(reset);
     this.pickables.push(reset);
-    for (const ic of [this.iconMain, this.iconAlt, this.iconAny]) {
-      ic.visible = false;
-      ic.renderOrder = 6;
-      ic.scale.setScalar(u * 2.6);
-      this.group.add(ic);
-    }
     // tout ce qui ne bouge pas : un maillage par matériau ; le verre à part, dessiné après l'eau
     mergeStatic(this.group);
     if (tubes.length) mergeMeshes(tubes, this.group, glass).renderOrder = 2;
@@ -232,26 +218,14 @@ export class VaseView implements PuzzleView {
 
   setHover(k: number | null): void {
     this.hovered = this.powered && !this.solved ? k : null;
-    const at = this.hovered !== null ? this.arrowsAt.get(this.hovered) : undefined;
-    this.iconMain.visible = this.iconAlt.visible = this.iconAny.visible = false;
-    if (!at) return;
-    if (this.puzzle.pipes[this.hovered!]!.oneWay) {
-      // sens unique : les deux boutons versent dans le sens des flèches
-      this.iconAny.position.copy(at[0]);
-      this.iconAny.visible = true;
-      return;
-    }
-    // le clic gauche envoie l'eau vers la gauche (vue d'où l'on est), le clic droit vers la droite
-    const right = this.bRight(this.hovered!);
-    this.iconAlt.position.copy(at[right ? 0 : 1]);
-    this.iconMain.position.copy(at[right ? 1 : 0]);
-    this.iconMain.visible = this.iconAlt.visible = true;
   }
-  /** pour chaque tuyau : où dessiner le geste de chaque sens, [vers b, vers a] */
-  private arrowsAt = new Map<number, [THREE.Vector3, THREE.Vector3]>();
-  private iconMain = new THREE.Sprite(actionIconMaterial(false));
-  private iconAlt = new THREE.Sprite(actionIconMaterial(true));
-  private iconAny = new THREE.Sprite(actionIconMaterial('any'));
+
+  /** Un tuyau : à double sens, gauche et droite comme on les voit ; à sens unique, l'un ou l'autre. */
+  gestureHint(k: number): GestureHint | null {
+    const p = this.puzzle.pipes[k];
+    if (!p) return null;
+    return p.oneWay ? { kind: 'any' } : { kind: 'sides' };
+  }
 
   /** la caméra du joueur : gauche et droite se comptent depuis là où il regarde */
   static viewer: THREE.Camera | null = null;

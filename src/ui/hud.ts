@@ -3,6 +3,8 @@
  * Le monde du jeu reste sans texte ; seuls les menus en contiennent.
  */
 import type { Quality, Settings } from '../game/progress.ts';
+import type { GestureHint } from '../render/puzzleView.ts';
+import type { InputMode } from '../render/inputIcons.ts';
 
 export interface HudCallbacks {
   onStart: () => void;
@@ -43,6 +45,8 @@ export class Hud {
   private soundBtn: HTMLButtonElement;
   private soundFlash: HTMLElement;
   private soundFlashTimer = 0;
+  private gesture: HTMLElement;
+  private gestureKey = '';
   private muted = false;
   private touch: boolean;
 
@@ -69,6 +73,8 @@ export class Hud {
           <circle cx="22" cy="22" r="8" class="tip"/>
         </svg>
       </div>
+      <!-- dans un coin, petit : ce que font les deux boutons sur la pièce visée -->
+      <div class="gesture-hint${touch ? ' touch' : ''}" hidden></div>
       <!-- l'aide : une lanterne, quand on est depuis un moment devant une énigme ; touche H -->
       <button class="help-lamp${touch ? ' touch' : ''}" hidden aria-label="Aide (touche H)">
         <svg viewBox="0 0 40 52" width="30" height="39" aria-hidden="true">
@@ -223,6 +229,7 @@ export class Hud {
     this.soundBtn = this.root.querySelector<HTMLButtonElement>('.sound')!;
     this.soundBtn.addEventListener('click', () => cb.onMute());
     this.soundFlash = this.root.querySelector<HTMLElement>('.sound-flash')!;
+    this.gesture = this.root.querySelector<HTMLElement>('.gesture-hint')!;
     this.touch = touch;
     vol.addEventListener('input', () => cb.onVolume(Number(vol.value)));
     sens.addEventListener('input', () => cb.onSensitivity(Number(sens.value)));
@@ -278,6 +285,7 @@ export class Hud {
     this.title.hidden = false;
     this.crosshair.hidden = true;
     this.setMouseHint(null);
+    this.setGestureHint(null, 'mouse', null);
     this.pauseBtn.hidden = true;
     this.soundBtn.hidden = true;
     const btn = this.root.querySelector<HTMLButtonElement>('[data-action="start"]')!;
@@ -288,6 +296,7 @@ export class Hud {
     this.title.hidden = true;
     this.crosshair.hidden = false;
     this.mouseHintShown = null; // recalculée à la prochaine image
+    this.gestureKey = '?';
     this.pauseBtn.hidden = !this.touch;
     this.soundBtn.hidden = !(this.touch || this.muted);
   }
@@ -314,6 +323,27 @@ export class Hud {
     el.setAttribute('aria-label', this.touch ? (show === 'right' ? 'appui long' : 'toucher') : (show === 'right' ? 'clic droit' : 'clic gauche'));
   }
   private mouseHintShown: 'left' | 'right' | null = null;
+
+  /**
+   * Dans le coin, discret : les deux gestes possibles sur la pièce visée (chaque bouton et ce qu'il
+   * fait : la moitié de sa couleur, ou le côté où va l'eau), dessinés pour la commande utilisée.
+   * `lit` : le geste que l'aide désigne. null : rien à montrer.
+   */
+  setGestureHint(hint: GestureHint | null, mode: InputMode, lit: 'main' | 'alt' | null): void {
+    const show = hint && this.title.hidden ? hint : null;
+    const key = show ? `${show.kind}|${show.kind === 'colors' ? show.main + show.alt : ''}|${mode}|${lit}` : '';
+    if (key === this.gestureKey) return;
+    this.gestureKey = key;
+    this.gesture.hidden = !show;
+    if (!show) return;
+    this.gesture.innerHTML = gestureChips(show, mode, lit);
+    // pas de texte à l'écran : le dessin suffit (le sens reste pour les lecteurs d'écran)
+    const [a, b] = mode === 'touch' ? ['toucher', 'appui long'] : mode === 'pad' ? ['bouton A', 'bouton B'] : ['clic gauche', 'clic droit'];
+    this.gesture.setAttribute(
+      'aria-label',
+      show.kind === 'colors' ? `${a} : la moitié orange ; ${b} : la moitié mauve` : show.kind === 'sides' ? `${a} : vers la gauche ; ${b} : vers la droite` : `${a} ou ${b}`,
+    );
+  }
 
   /** Écran de fin. */
   showEnding(stats: { solved: number; total: number; minutes: number; shards: number; shardsTotal: number; notes: number; notesTotal: number; story: string }): void {
@@ -410,4 +440,40 @@ export class Hud {
     clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => (this.toast.hidden = true), 3000);
   }
+}
+
+const WATER = '#4fd2ff';
+const GOLD = '#ffd36b';
+
+/** Un geste dessiné : la souris au bouton allumé, le doigt (touche ou appui long), ou le bouton de manette. */
+function gestureIcon(mode: InputMode, act: 'main' | 'alt' | 'any', color: string): string {
+  if (mode === 'touch') {
+    const ring = act === 'alt'
+      ? `<path d="M22 5 A17 17 0 1 1 5 22" fill="none" stroke="${color}" stroke-width="4" stroke-linecap="round"/>`
+      : `<circle cx="22" cy="22" r="16" fill="none" stroke="${color}" stroke-width="3.5"/>`;
+    return `<svg viewBox="0 0 44 44" width="24" height="24" aria-hidden="true">${ring}<circle cx="22" cy="22" r="8" class="g-tip"/></svg>`;
+  }
+  if (mode === 'pad') {
+    return `<svg viewBox="0 0 30 30" width="22" height="22" aria-hidden="true"><circle cx="15" cy="15" r="12.5" fill="${color}" stroke="#3a3530" stroke-width="2"/>`
+      + `<text x="15" y="20" text-anchor="middle" font-size="14" font-weight="700" font-family="system-ui, sans-serif" fill="#2a2520">${act === 'alt' ? 'B' : 'A'}</text></svg>`;
+  }
+  const left = act !== 'alt' ? color : 'transparent';
+  const right = act !== 'main' ? color : 'transparent';
+  return `<svg viewBox="0 0 40 56" width="18" height="25" aria-hidden="true">`
+    + `<rect x="2" y="2" width="36" height="52" rx="18" class="g-body"/>`
+    + `<path d="M20 2 A18 18 0 0 0 2 20 V22 H20 Z" fill="${left}"/>`
+    + `<path d="M20 2 A18 18 0 0 1 38 20 V22 H20 Z" fill="${right}"/>`
+    + `<path d="M20 2 V22 M2 22 H38" class="g-line"/><rect x="2" y="2" width="36" height="52" rx="18" class="g-line"/></svg>`;
+}
+
+const arrow = (dir: -1 | 1) =>
+  `<svg viewBox="0 0 24 16" width="18" height="12" aria-hidden="true"><path d="${dir < 0 ? 'M21 8 H4 M10 2 L3 8 L10 14' : 'M3 8 H20 M14 2 L21 8 L14 14'}" fill="none" stroke="${WATER}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+const swatch = (color: string) => `<span class="g-swatch" style="background:${color}"></span>`;
+
+function gestureChips(hint: GestureHint, mode: InputMode, lit: 'main' | 'alt' | null): string {
+  const chip = (act: 'main' | 'alt' | 'any', inner: string) => `<span class="g-chip${lit && (act === lit || act === 'any') ? ' on' : ''}">${inner}</span>`;
+  if (hint.kind === 'any') return chip('any', gestureIcon(mode, 'any', GOLD));
+  if (hint.kind === 'sides') return chip('main', arrow(-1) + gestureIcon(mode, 'main', WATER)) + chip('alt', gestureIcon(mode, 'alt', WATER) + arrow(1));
+  return chip('main', gestureIcon(mode, 'main', hint.main) + swatch(hint.main)) + chip('alt', gestureIcon(mode, 'alt', hint.alt) + swatch(hint.alt));
 }

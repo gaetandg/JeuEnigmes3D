@@ -63,7 +63,7 @@ import type { MapData, MapMark, MapZone, MarkState } from '../ui/map.ts';
 import { prepareMap } from '../ui/map.ts';
 import { buildMapTable } from '../world/mapTable.ts';
 import { BOAT_AT, FAR_LIGHT, PaperBoat } from '../render/paperBoat.ts';
-import { setInputMode } from '../render/inputIcons.ts';
+import { inputMode, setInputMode } from '../render/inputIcons.ts';
 import { EchoCave, isEchoId } from './echoCave.ts';
 import { MobileView } from '../render/mobileView.ts';
 import { parseMobile } from '../core/mobile/index.ts';
@@ -2348,6 +2348,9 @@ export class Game {
     // l'aide désigne la pièce visée : montrer le bon bouton
     const help = next && this.gestureHelp.has(next.panel.id) ? next.panel.activeHint() : null;
     this.hud?.setMouseHint(help && help.k === next!.k ? (help.reverse ? 'right' : 'left') : null);
+    // dans un coin : ce que font les deux boutons sur la pièce visée (pliage ou tuyau à double sens)
+    const gesture = next?.panel.gestureHint?.(next.k) ?? null;
+    this.hud?.setGestureHint(gesture, inputMode(), help && help.k === next!.k ? (help.reverse ? 'alt' : 'main') : null);
   }
 
   private resize(): void {

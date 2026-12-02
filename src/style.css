@@ -71,6 +71,32 @@ html, body {
 @keyframes mouse-hint-pulse { 50% { fill: #b8eeff; } }
 @keyframes mouse-hint-in { from { opacity: 0; transform: translate(-50%, 6px); } }
 
+/* dans un coin, petit : les deux gestes possibles sur la pièce visée */
+.gesture-hint {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 12px;
+  background: rgba(20, 28, 36, 0.42);
+  opacity: 0.88;
+  animation: gesture-in 0.25s ease-out;
+}
+/* au tactile, le pouce droit occupe le bas : sous le bouton pause */
+.gesture-hint.touch { bottom: auto; top: 72px; }
+.gesture-hint[hidden] { display: none; }
+.gesture-hint .g-chip { display: flex; align-items: center; gap: 4px; padding: 2px 4px; border-radius: 8px; }
+.gesture-hint .g-chip.on { background: rgba(255, 255, 255, 0.14); box-shadow: 0 0 0 1.5px rgba(255, 236, 190, 0.85); animation: gesture-on 1s ease-in-out infinite; }
+.gesture-hint .g-body { fill: #f4efe6; }
+.gesture-hint .g-line { fill: none; stroke: #3a3530; stroke-width: 3; }
+.gesture-hint .g-tip { fill: #f4efe6; stroke: #3a3530; stroke-width: 2; }
+.gesture-hint .g-swatch { width: 10px; height: 10px; border-radius: 3px; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.35); }
+@keyframes gesture-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes gesture-on { 50% { box-shadow: 0 0 0 1.5px rgba(255, 236, 190, 0.2); } }
+
 .toast {
   position: absolute;
   left: 50%;

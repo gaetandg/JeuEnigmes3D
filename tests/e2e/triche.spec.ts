@@ -324,3 +324,61 @@ test('touche M : couper et remettre le son, sans passer par les réglages', asyn
   await expect(page.locator('.sound')).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+test("les deux gestes, discrets dans un coin : pliage à double sens, tuyaux à double et à sens unique", async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('keep')) localStorage.clear();
+  });
+  await page.goto('./?debug');
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
+  await page.locator('[data-action="start"]').click();
+  const hint = page.locator('.gesture-hint');
+  // viser une pièce, jusqu'à ce que le jeu la survole
+  const aim = (id: string, k: number) =>
+    page.waitForFunction(([id, k]) => {
+      window.__game.aim(id as string, k as number);
+      const h = window.__game.hovered();
+      return h?.id === id && h.k === k;
+    }, [id, k] as const, { timeout: 20_000 });
+  // p6 : la ligne du milieu plie dans les deux sens ; rien sur la feuille, deux gestes dans le coin
+  await page.evaluate(() => {
+    sessionStorage.setItem('keep', '1');
+    window.__game.cheat('before', 'p6');
+  });
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
+  if (await page.locator('[data-action="start"]').isVisible()) await page.locator('[data-action="start"]').click();
+  await page.evaluate(() => window.__game.view('p6'));
+  await aim('p6', 2);
+  await expect(hint).toBeVisible();
+  await expect(hint.locator('.g-chip')).toHaveCount(2);
+  await expect(hint.locator('.g-swatch')).toHaveCount(2);
+  const box = (await hint.boundingBox())!;
+  const vp = page.viewportSize()!;
+  // petit, dans le coin en bas à droite
+  expect(box.x).toBeGreaterThan(vp.width * 0.8);
+  expect(box.y).toBeGreaterThan(vp.height * 0.8);
+  expect(box.width * box.height).toBeLessThan(vp.width * vp.height * 0.01);
+  // l'aide désigne le clic droit : son geste s'allume dans le coin
+  await page.evaluate(() => window.__game.hint('p6'));
+  await expect(hint.locator('.g-chip.on')).toHaveCount(1);
+  await expect(hint.locator('.g-chip').nth(1)).toHaveClass(/on/);
+  await page.screenshot({ path: 'test-results/geste-coin-pliage.png' });
+  // en visant une ligne qui ne plie que d'un côté, plus rien
+  await aim('p6', 1).catch(() => undefined);
+  if ((await page.evaluate(() => window.__game.hovered()))?.k === 1) await expect(hint).toBeHidden();
+  // la Bulle, v6 : le tuyau 0-1 à double sens (une flèche de chaque côté), 0>3 à sens unique (une seule souris)
+  await page.evaluate(() => window.__game.cheat('before', 'v6'));
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
+  if (await page.locator('[data-action="start"]').isVisible()) await page.locator('[data-action="start"]').click();
+  await page.evaluate(() => window.__game.view('v6'));
+  await aim('v6', 0);
+  await expect(hint.locator('.g-chip')).toHaveCount(2);
+  await expect(hint).toHaveAttribute('aria-label', /gauche.*droite/);
+  await page.screenshot({ path: 'test-results/geste-coin-tuyau.png' });
+  await aim('v6', 3);
+  await expect(hint.locator('.g-chip')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
