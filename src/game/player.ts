@@ -29,6 +29,7 @@ export class Player {
     this.position.set(x, heightAt(x, z) + EYE, z);
     this.yaw = yaw;
     this.pitch = pitch;
+    this.guide = null;
     this.velocity.set(0, 0);
     this.apply();
   }
@@ -42,14 +43,32 @@ export class Player {
     this.lookRadians(-dx * this.sensitivity, -dy * this.sensitivity);
   }
 
+  /**
+   * Un regard guidé, un instant : la vue se relève doucement (vers ce qui s'envole), tant qu'on
+   * ne touche pas au regard soi-même. `wait` : avant de commencer ; `seconds` : combien de temps.
+   */
+  guideUp(lift: number, wait: number, seconds: number): void {
+    const pitch = Math.min(-0.1, this.pitch + lift);
+    this.guide = pitch > this.pitch ? { pitch, wait, left: seconds } : null;
+  }
+  private guide: { pitch: number; wait: number; left: number } | null = null;
+
   /** Tourne le regard (radians) : utilisé par la souris, le tactile et la manette. */
   lookRadians(dYaw: number, dPitch: number): void {
+    if (dYaw || dPitch) this.guide = null;
     this.yaw += dYaw;
     this.pitch += this.invertY ? -dPitch : dPitch;
     this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch));
   }
 
   update(dt: number): void {
+    if (this.guide) {
+      const g = this.guide;
+      if ((g.wait -= dt) <= 0) {
+        this.pitch += (g.pitch - this.pitch) * Math.min(1, dt * 1.8);
+        if ((g.left -= dt) <= 0) this.guide = null;
+      }
+    }
     const f = this.move.forward;
     const r = this.move.right;
     const len = Math.hypot(f, r);

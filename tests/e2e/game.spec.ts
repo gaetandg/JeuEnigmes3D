@@ -831,7 +831,12 @@ test("la Grotte des Échos : un rocher creux, des énigmes tirées au hasard, sa
   await page.evaluate(() => window.__game.advance(0.5));
   expect(await mod('lumiere')).toMatchObject({ solved: true, count: 1 });
   expect((await page.evaluate(() => window.__game.echo())).total).toBe(1);
+  // le cristal gagné : il se forme au-dessus de l'énigme, s'envole, va se planter dans la paroi
+  expect((await page.evaluate(() => window.__game.echo())).flying).toBe(1);
+  await page.evaluate(() => window.__game.advance(0.9));
+  await page.screenshot({ path: 'test-results/echos-cristal-vol.png' });
   await page.evaluate(() => window.__game.advance(3));
+  expect((await page.evaluate(() => window.__game.echo())).flying).toBe(0);
   await page.waitForFunction(() => {
     const m = window.__game.echo().modules.find((x) => x.kind === 'lumiere')!;
     return m.id !== null && !m.solved;

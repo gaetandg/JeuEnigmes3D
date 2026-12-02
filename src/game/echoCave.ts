@@ -16,9 +16,9 @@ import { TiltView } from '../render/tiltView.ts';
 import { RootView } from '../render/rootView.ts';
 import { VaseView } from '../render/vaseView.ts';
 import type { PuzzleView } from '../render/puzzleView.ts';
-import { buildEchoCave } from '../world/echo.ts';
+import { ECHO_COLORS, buildEchoCave } from '../world/echo.ts';
 import type { EchoWorld } from '../world/echo.ts';
-import { ECHO_MODULES } from '../world/layout.ts';
+import { ECHO, ECHO_MODULES } from '../world/layout.ts';
 import type { EchoLang } from '../world/layout.ts';
 import type { Colliders } from './colliders.ts';
 
@@ -33,6 +33,10 @@ export interface EchoHost {
   celebrate(view: PuzzleView): void;
   /** une nouvelle énigme se forme (étincelles, son) */
   chime(view: PuzzleView): void;
+  /** où sont les yeux du joueur (le cristal gagné se forme sous son regard) */
+  eye(): THREE.Vector3;
+  /** le cristal gagné se plante dans la paroi (étincelles, son) */
+  planted(at: THREE.Vector3, color: string): void;
   /** sauvegarder (une taille choisie, un compte qui monte) */
   persist(): void;
 }
@@ -73,6 +77,7 @@ export class EchoCave {
 
   constructor(private readonly host: EchoHost, readonly save: EchoSave, colliders: Colliders) {
     this.world = buildEchoCave(colliders);
+    this.world.onPlant = (at, kind) => host.planted(at, ECHO_COLORS[kind]);
     for (const m of ECHO_MODULES) this.world.setTier(m.kind, this.tierOf(m.kind));
     this.world.setCrystals(this.countsAll());
     try {
@@ -190,6 +195,13 @@ export class EchoCave {
     if (!m) return;
     this.save.counts[m.kind] = (this.save.counts[m.kind] ?? 0) + 1;
     this.world.setCrystals(this.countsAll());
+    // le cristal gagné se forme au-dessus de l'énigme, puis va se planter dans la paroi
+    // (entre ses yeux et l'énigme, un peu plus haut : là où il regarde)
+    const box = new THREE.Box3().setFromObject(view.group);
+    const center = box.getCenter(new THREE.Vector3());
+    const from = center.clone().lerp(this.host.eye(), 0.3);
+    from.y = Math.min(Math.max(from.y, center.y) + 0.25, ECHO.y + 3.2);
+    this.world.launch(m.kind, from, this.time);
     this.world.pulse(m.kind, this.time);
     this.host.celebrate(view);
     this.renew.set(m.kind, this.time + NEXT_AFTER);

@@ -37,6 +37,15 @@ export interface EchoWorld {
   setCrystals(counts: Record<EchoLang, number>): void;
   /** une énigme vient d'être résolue ici : l'emblème rayonne un instant */
   pulse(kind: EchoLang, time: number): void;
+  /**
+   * Le cristal gagné (le dernier compté par setCrystals) : il se forme en `from`, au-dessus de
+   * l'énigme, s'envole et va se planter dans la paroi, à sa place.
+   */
+  launch(kind: EchoLang, from: THREE.Vector3, time: number): void;
+  /** cristaux encore en vol */
+  flying(): number;
+  /** un cristal vient de se planter (étincelles, son) */
+  onPlant: ((at: THREE.Vector3, kind: EchoLang) => void) | null;
   update(time: number): void;
 }
 
@@ -240,28 +249,100 @@ export function buildEchoCave(colliders: Colliders): EchoWorld {
   interior.add(exitHalo);
 
   // les cristaux des parois : ils poussent, un par énigme résolue
-  const crystalGeo = new THREE.OctahedronGeometry(0.16, 0);
+  // (de bonne taille : on les voit de l'autre bout de la salle)
+  const crystalGeo = new THREE.OctahedronGeometry(0.25, 0);
   crystalGeo.scale(1, 1.8, 1);
   const crystals = new THREE.InstancedMesh(crystalGeo, new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.45, roughness: 0.3, flatShading: true }), CRYSTALS);
   crystals.count = 0;
-  const rnd = mulberry32(31);
-  const dummy = new THREE.Object3D();
-  const slots: THREE.Matrix4[] = [];
-  for (let i = 0; i < CRYSTALS; i++) {
-    // le long de la paroi, à des hauteurs variées (la voûte s'abaisse vers le haut)
-    const a = rnd() * Math.PI * 2;
-    const h = 0.3 + rnd() * 4.6;
-    const rr = (ECHO.r + 1.2) * Math.sqrt(Math.max(0.05, 1 - (h / ((ECHO.r + 1.5) * 0.55)) ** 2)) - 0.25;
-    dummy.position.set(ECHO.x + Math.cos(a) * rr, ECHO.y + h, ECHO.z + Math.sin(a) * rr);
-    dummy.rotation.set((rnd() - 0.5) * 1.2, rnd() * 6, (rnd() - 0.5) * 1.2);
-    dummy.scale.setScalar(0.7 + rnd() * 0.9);
-    dummy.updateMatrix();
-    slots.push(dummy.matrix.clone());
+  // chaque place de la paroi : où, dans quel axe (depuis le milieu de la salle, comme lancé de là), quelle taille.
+  // Chaque langage a ses places sur la paroi d'en face de son alcôve : celle que l'on regarde en
+  // résolvant (on se tient côté paroi, face au milieu) ; elle se tapisse peu à peu de sa couleur.
+  const M = ECHO_MODULES.length;
+  const PER = Math.floor(CRYSTALS / M);
+  const slotPos: THREE.Vector3[] = [];
+  const slotAxis: THREE.Vector3[] = [];
+  const slotMat: THREE.Matrix4[] = [];
+  const slotScale: number[] = [];
+  const UP = new THREE.Vector3(0, 1, 0);
+  const rngs: (() => number)[] = [];
+  const hub = new THREE.Vector3(ECHO.x, ECHO.y, ECHO.z);
+  for (let i = 0; i < M * PER; i++) {
+    const ki = Math.floor(i / PER);
+    const rnd = rngs[ki] ??= mulberry32(31 + ki);
+    // en face de l'alcôve, surtout bas sur la paroi : c'est ce qu'on en voit en regardant l'énigme
+    const a = ECHO_MODULES[ki]!.a + Math.PI + (rnd() - 0.5) * 0.8;
+    const h = 0.25 + rnd() ** 2.2 * 3.4;
+    // la paroi (la voûte à facettes, un peu en deçà de son rayon), le cristal à peine enfoncé
+    const rr = (ECHO.r + 1.5) * Math.cos(Math.PI / 28) * Math.sqrt(Math.max(0.05, 1 - (h / ((ECHO.r + 1.5) * 0.55)) ** 2)) - 0.12;
+    const pos = new THREE.Vector3(ECHO.x + Math.cos(a) * rr, ECHO.y + h, ECHO.z + Math.sin(a) * rr);
+    // l'axe d'arrivée : vers la paroi en plongeant ; ce qui dépasse pointe vers la salle et vers le haut
+    const axis = new THREE.Vector3(pos.x - hub.x, 0, pos.z - hub.z).normalize().multiplyScalar(0.8);
+    axis.y = -0.6;
+    axis.x += (rnd() - 0.5) * 0.45;
+    axis.y += (rnd() - 0.5) * 0.35;
+    axis.z += (rnd() - 0.5) * 0.45;
+    axis.normalize();
+    const q = new THREE.Quaternion().setFromUnitVectors(UP, axis).multiply(new THREE.Quaternion().setFromAxisAngle(UP, rnd() * 6));
+    const sc = 0.7 + rnd() * 0.9;
+    slotPos.push(pos);
+    slotAxis.push(axis);
+    slotScale.push(sc);
+    slotMat.push(new THREE.Matrix4().compose(pos, q, new THREE.Vector3(sc, sc, sc)));
   }
-  slots.forEach((m, i) => crystals.setMatrixAt(i, m));
+  const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
+  for (let i = 0; i < CRYSTALS; i++) crystals.setMatrixAt(i, HIDDEN);
+  crystals.count = M * PER;
   crystals.frustumCulled = false;
   interior.add(crystals);
   const color = new THREE.Color();
+  // la j-ième énigme d'un langage a toujours la même place (un cristal qui arrive ne déplace pas les autres)
+  const slotOf = (ki: number, j: number) => ki * PER + (j % PER);
+  const shown: Partial<Record<EchoLang, number>> = {};
+
+  // ── le cristal gagné, en vol ──
+  const FORM = 0.5;
+  const HOVER = 0.35;
+  const FLY = 1.6;
+  const SETTLE = 0.5;
+  const dot = dotTexture();
+  interface Flight {
+    kind: EchoLang;
+    slot: number;
+    p0: THREE.Vector3;
+    ctrl: THREE.Vector3;
+    t0: number;
+    mesh: THREE.Mesh;
+    glow: THREE.Sprite;
+    trail: THREE.Points;
+    landed: boolean;
+    /** une place à lui (sinon il rejoint un cristal déjà là) */
+    fresh: boolean;
+  }
+  const flights: Flight[] = [];
+  const TRAIL = 14;
+  const bez = (f: Flight, t: number, out: THREE.Vector3) => {
+    const to = slotPos[f.slot]!;
+    const u = 1 - t;
+    return out.set(0, 0, 0).addScaledVector(f.p0, u * u).addScaledVector(f.ctrl, 2 * u * t).addScaledVector(to, t * t);
+  };
+  const tmpV = new THREE.Vector3();
+  const tmpT = new THREE.Vector3();
+  const tmpQ = new THREE.Quaternion();
+  const spinQ = new THREE.Quaternion();
+  const tmpM = new THREE.Matrix4();
+  const tmpS = new THREE.Vector3();
+  const easeOutBack = (x: number) => 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2;
+  const dispose = (f: Flight) => {
+    interior.remove(f.mesh, f.trail);
+    (f.mesh.material as THREE.Material).dispose();
+    f.glow.material.dispose();
+    f.trail.geometry.dispose();
+    (f.trail.material as THREE.Material).dispose();
+  };
+  /** la place d'un cristal en vol reste vide jusqu'à ce qu'il arrive */
+  const holdFlying = () => {
+    for (const f of flights) if (!f.landed && f.fresh) crystals.setMatrixAt(f.slot, HIDDEN);
+  };
 
   let total = 0;
   return {
@@ -286,29 +367,108 @@ export function buildEchoCave(colliders: Colliders): EchoWorld {
       paintConsole(kind);
     },
     setCrystals(counts) {
-      // un cristal par énigme résolue, les couleurs des langages mêlées
-      const order: EchoLang[] = [];
-      const left = { ...counts };
-      for (let more = true; more && order.length < CRYSTALS; ) {
-        more = false;
-        for (const m of ECHO_MODULES) {
-          if ((left[m.kind] ?? 0) > 0 && order.length < CRYSTALS) {
-            order.push(m.kind);
-            left[m.kind]--;
-            more = true;
-          }
+      // un cristal par énigme résolue, chacun à sa place, de la couleur de son langage
+      for (let k = 0; k < M * PER; k++) crystals.setMatrixAt(k, HIDDEN);
+      total = 0;
+      ECHO_MODULES.forEach((m, ki) => {
+        const n = counts[m.kind] ?? 0;
+        shown[m.kind] = n;
+        total += n;
+        color.set(ECHO_COLORS[m.kind]);
+        for (let jj = 0; jj < Math.min(n, PER); jj++) {
+          const k = slotOf(ki, jj);
+          crystals.setMatrixAt(k, slotMat[k]!);
+          crystals.setColorAt(k, color);
         }
-      }
-      order.forEach((k, i) => crystals.setColorAt(i, color.set(ECHO_COLORS[k])));
-      crystals.count = order.length;
+      });
+      holdFlying();
+      crystals.instanceMatrix.needsUpdate = true;
       if (crystals.instanceColor) crystals.instanceColor.needsUpdate = true;
-      total = order.length;
       heartMat.emissiveIntensity = 0.3 + Math.min(1.4, total / 60);
     },
+    launch(kind, from, time) {
+      const ki = ECHO_MODULES.findIndex((m) => m.kind === kind);
+      const j = Math.max(0, (shown[kind] ?? 1) - 1);
+      // au-delà de ses places, il rejoint un cristal de sa couleur (qui frémit en le recevant)
+      const slot = slotOf(ki, j);
+      const col = new THREE.Color(ECHO_COLORS[kind]);
+      const mesh = new THREE.Mesh(crystalGeo, new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.3, roughness: 0.3, flatShading: true }));
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+      glow.scale.setScalar(4.5);
+      mesh.add(glow);
+      mesh.scale.setScalar(0.001);
+      mesh.position.copy(from);
+      const trailGeo = new THREE.BufferGeometry();
+      trailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL * 3), 3));
+      const trail = new THREE.Points(trailGeo, new THREE.PointsMaterial({ map: dot, color: col, size: 0.2, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+      trail.visible = false;
+      trail.frustumCulled = false;
+      interior.add(mesh, trail);
+      // il arrive pointe la première, dans l'axe de sa place : la fin de la courbe suit cet axe
+      const p0 = from.clone().add(new THREE.Vector3(0, 0.25, 0));
+      // une courbe basse, qui reste sous le regard de qui vient de résoudre
+      const ctrl = slotPos[slot]!.clone().addScaledVector(slotAxis[slot]!, -6).add(new THREE.Vector3(0, 0.6, 0));
+      flights.push({ kind, slot, p0, ctrl, t0: time, mesh, glow, trail, landed: false, fresh: j < PER });
+      holdFlying();
+      crystals.instanceMatrix.needsUpdate = true;
+    },
+    flying() {
+      return flights.length;
+    },
+    onPlant: null,
     pulse(kind, time) {
       emblems.get(kind)!.pulseAt = time;
     },
     update(time) {
+      for (let i = flights.length - 1; i >= 0; i--) {
+        const f = flights[i]!;
+        const u = time - f.t0;
+        if (u < FORM + HOVER) {
+          // il se forme au-dessus de l'énigme, tourne sur lui-même
+          const g = Math.min(1, Math.max(0, u) / FORM);
+          f.mesh.position.copy(f.p0).y += -0.25 * (1 - g) + Math.sin(u * 5) * 0.04;
+          f.mesh.quaternion.setFromAxisAngle(UP, u * 7);
+          f.mesh.scale.setScalar(Math.max(0.001, easeOutBack(g) * 0.65));
+          f.glow.material.opacity = 0.35 + 0.25 * Math.sin(u * 14);
+        } else if (u < FORM + HOVER + FLY) {
+          // il file vers la paroi en accélérant, pointe en avant, une traînée derrière lui
+          const k = (u - FORM - HOVER) / FLY;
+          const t = k * k;
+          bez(f, t, f.mesh.position);
+          const to = slotPos[f.slot]!;
+          tmpT.copy(f.ctrl).sub(f.p0).multiplyScalar(2 * (1 - t)).addScaledVector(tmpV.copy(to).sub(f.ctrl), 2 * t);
+          tmpQ.setFromUnitVectors(UP, tmpT.normalize());
+          f.mesh.quaternion.copy(tmpQ).multiply(spinQ.setFromAxisAngle(UP, u * 12));
+          f.mesh.scale.setScalar(0.65 + (slotScale[f.slot]! - 0.65) * k);
+          f.glow.material.opacity = 0.6;
+          const pos = f.trail.geometry.attributes.position as THREE.BufferAttribute;
+          for (let n = 0; n < TRAIL; n++) {
+            bez(f, Math.max(0, t - n * 0.018 * (0.4 + k)), tmpV);
+            pos.setXYZ(n, tmpV.x, tmpV.y, tmpV.z);
+          }
+          pos.needsUpdate = true;
+          f.trail.visible = true;
+          (f.trail.material as THREE.PointsMaterial).opacity = 0.8 * (1 - k * 0.4);
+        } else {
+          if (!f.landed) {
+            // planté : le cristal en vol devient celui de la paroi
+            f.landed = true;
+            dispose(f);
+            crystals.setColorAt(f.slot, color.set(ECHO_COLORS[f.kind]));
+            if (crystals.instanceColor) crystals.instanceColor.needsUpdate = true;
+            this.onPlant?.(slotPos[f.slot]!.clone(), f.kind);
+          }
+          // le choc : il s'enfonce un peu, frémit, puis se tient à sa place
+          const k = Math.min(1, (u - FORM - HOVER - FLY) / SETTLE);
+          const ring = Math.sin(k * Math.PI * 3) * (1 - k);
+          const sc = slotScale[f.slot]! * (1 + 0.18 * ring);
+          slotMat[f.slot]!.decompose(tmpV, tmpQ, tmpS);
+          tmpV.addScaledVector(slotAxis[f.slot]!, 0.12 * Math.sin(k * Math.PI) * (1 - k));
+          crystals.setMatrixAt(f.slot, k >= 1 ? slotMat[f.slot]! : tmpM.compose(tmpV, tmpQ, tmpS.setScalar(sc)));
+          crystals.instanceMatrix.needsUpdate = true;
+          if (k >= 1) flights.splice(i, 1);
+        }
+      }
       for (const [kind, e] of emblems) {
         const since = time - e.pulseAt;
         const burst = since >= 0 && since < 2 ? 1 - since / 2 : 0;

@@ -100,6 +100,7 @@ export function exposeDebugApi(game: Game): void {
     /** la Grotte des Échos : alcôves allumées, énigme en cours de chacune, total résolu */
     echo: () => ({
       total: game.echo.total,
+      flying: game.echo.world.flying(),
       modules: ECHO_MODULES.map((m) => {
         const v = game.echo.view(m.kind);
         return { kind: m.kind, tier: game.echo.tierOf(m.kind), id: v?.id ?? null, powered: !!v?.powered, solved: !!v?.solved, count: game.echo.save.counts[m.kind] ?? 0, gen: game.echo.gens.get(m.kind) ?? 0 };
