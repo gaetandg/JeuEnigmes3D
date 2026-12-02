@@ -75,6 +75,13 @@ export class MobileView implements PuzzleView {
   private held: number | null = null;
   private hovered: number | null = null;
   private hintK: number | null = null;
+  /**
+   * L'aide montre le geste : une pierre fantôme (la bonne) part de sa place et va se pendre à son
+   * crochet (ou retourne au panier), en boucle.
+   */
+  private hintMove: { stone: number; hook: number; t0: number } | null = null;
+  private ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
+  private ghost: THREE.Mesh | null = null;
   private goal: number[] | null = null;
   private torques: number[] = [];
   private weightsOn: number[] = [];
@@ -251,6 +258,7 @@ export class MobileView implements PuzzleView {
   interact(k: number, reverse = false): InteractResult {
     if (!this.powered || this.solved) return 'locked';
     this.hintK = null;
+    // (le fantôme reste tant que la pierre montrée n'a pas été accrochée : prendre la pierre ne l'efface pas)
     const { S, H } = this;
     // clic droit : on repose la pierre qu'on tient
     if (reverse) {
@@ -313,6 +321,46 @@ export class MobileView implements PuzzleView {
     return (this.goal ??= solveMobile(this.puzzle, 1).solution);
   }
 
+  /** tests : la pierre fantôme de l'aide est-elle montrée ? */
+  ghostShown(): boolean {
+    return !!this.ghost?.visible;
+  }
+
+  /** La pierre fantôme : elle s'élève de sa place, file à son crochet, s'y tient, s'efface ; en boucle. */
+  private animateGhost(time: number): void {
+    const m = this.hintMove;
+    // fini : la pierre montrée est à sa place (ou l'énigme est résolue)
+    if (m && (this.solved || !this.powered || this.state[m.stone] === m.hook)) this.hintMove = null;
+    if (!this.hintMove) {
+      if (this.ghost) this.ghost.visible = false;
+      return;
+    }
+    const s = this.stones[this.hintMove.stone]!;
+    if (!this.ghost || this.ghost.userData.stone !== this.hintMove.stone) {
+      if (this.ghost) this.group.remove(this.ghost);
+      this.ghost = new THREE.Mesh(s.body.geometry, this.ghostMat);
+      this.ghost.scale.copy(s.body.scale);
+      this.ghost.userData.stone = this.hintMove.stone;
+      this.ghost.renderOrder = 5;
+      this.group.add(this.ghost);
+      this.ghostMat.color.copy(s.mat.color).lerp(new THREE.Color('#bff3ff'), 0.2);
+    }
+    // d'où, vers où
+    const from = s.pos;
+    const to = new THREE.Vector3();
+    if (this.hintMove.hook === BASKET) to.copy(this.basketAt).setY(this.basketAt.y + s.r * 0.6);
+    else to.copy(this.hookPicks[this.hintMove.hook]!.position).setY(this.hookPicks[this.hintMove.hook]!.position.y + this.place.unit * 0.25 - s.r);
+    const PERIOD = 2.2;
+    const t = ((time - this.hintMove.t0) % PERIOD + PERIOD) % PERIOD;
+    const k = Math.min(1, Math.max(0, (t - 0.3) / 1.0));
+    const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    const lift = 0.18 + from.distanceTo(to) * 0.25;
+    this.ghost.position.lerpVectors(from, to, e);
+    this.ghost.position.y += Math.sin(Math.PI * e) * lift;
+    this.ghost.visible = true;
+    this.ghostMat.opacity = 0.7 * Math.min(1, t / 0.25) * Math.min(1, Math.max(0, (PERIOD - t) / 0.35));
+  }
+
   hint(): number | null {
     if (!this.powered || this.solved) return null;
     const goal = this.goalLayout();
@@ -322,6 +370,9 @@ export class MobileView implements PuzzleView {
     const target = m.hook === BASKET ? this.S + this.H : this.S + m.hook;
     // d'abord prendre la bonne pierre (ou reposer celle qu'on tient), puis l'accrocher
     this.hintK = this.held === null ? m.stone : this.held === m.stone ? target : this.held;
+    if (!this.hintMove || this.hintMove.stone !== m.stone || this.hintMove.hook !== m.hook) {
+      this.hintMove = { stone: m.stone, hook: m.hook, t0: this.time };
+    }
     return this.hintK;
   }
 
@@ -348,6 +399,7 @@ export class MobileView implements PuzzleView {
       && new Set(s.filter((h) => h >= 0)).size === s.filter((h) => h >= 0).length;
     this.state = (ok ? s : this.puzzle.start).slice();
     this.held = null;
+    this.hintMove = null;
     this.refresh();
     this.layout(instant);
     if (!this.solved && this.powered && isSolved(this.puzzle, this.state)) {
@@ -463,6 +515,7 @@ export class MobileView implements PuzzleView {
   update(dt: number, time: number): void {
     this.time = time;
     this.layout(false, Math.min(dt, 0.05));
+    this.animateGhost(time);
     const flash = this.solvedAt < 0 ? 0 : Math.max(0, 1 - (time - this.solvedAt) / 2);
     this.bars.forEach((b, i) => {
       const ok = this.torques[i] === 0 && this.weightsOn[i]! > 0;

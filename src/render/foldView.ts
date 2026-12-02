@@ -209,6 +209,14 @@ export class FoldView implements PuzzleView {
   private lineFolds = new Map<number, Fold[]>();
   /** prochain pli de la solution désigné par l'aide (avec son côté) */
   private hintFold: Fold | null = null;
+  /**
+   * L'aide montre le pli lui-même : un fantôme de la partie qui se rabat tourne autour de la
+   * ligne et vient se poser de l'autre côté, en boucle.
+   */
+  private ghostPivot = new THREE.Group();
+  private ghostMat = new THREE.MeshBasicMaterial({ color: '#9fe8ff', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  private ghost = new THREE.Mesh(UNIT_BOX, this.ghostMat);
+  private ghostTurn: { axis: THREE.Vector3; sign: number; t0: number } | null = null;
   private previewY = 0;
   /** aide : ligne de pli à suivre (k) ou pierre de remise à zéro (RESET_K) */
   private hintK: number | null = null;
@@ -338,6 +346,10 @@ export class FoldView implements PuzzleView {
       m.renderOrder = 3;
       this.board.add(m);
     }
+    this.ghost.renderOrder = 4;
+    this.ghostPivot.visible = false;
+    this.ghostPivot.add(this.ghost);
+    this.board.add(this.ghostPivot);
 
     // réserve de plis : encoches sur le bord proche
     for (let i = 0; i < puzzle.maxFolds; i++) {
@@ -404,7 +416,44 @@ export class FoldView implements PuzzleView {
     // l'aide montre la moitié à plier, même pendant qu'on survole une autre ligne
     if (this.hintFold && this.hintK !== null && this.hintK !== RESET_K && this.lines.has(this.hintK)) {
       this.placePreview(this.previewHint, this.hintFold);
+      this.showGhost(this.hintFold);
+    } else {
+      this.ghostPivot.visible = false;
+      this.ghostTurn = null;
     }
+  }
+
+  /** Le fantôme du pli : la partie qui se rabat, accrochée à la ligne (il tourne autour). */
+  private showGhost(f: Fold): void {
+    const { axis, sign, pivot } = this.foldRotation(f);
+    this.placePreview(this.ghost, f);
+    // posé juste au-dessus du papier, la ligne pour charnière
+    this.ghostPivot.position.set(pivot.x, this.previewY + 0.012, pivot.z);
+    this.ghost.position.set(this.ghost.position.x - pivot.x, 0, this.ghost.position.z - pivot.z);
+    this.ghostPivot.quaternion.identity();
+    this.ghostPivot.visible = true;
+    if (!this.ghostTurn || !this.ghostTurn.axis.equals(axis) || this.ghostTurn.sign !== sign) this.ghostTurn = { axis, sign, t0: this.time };
+  }
+
+  /** tests : le pli fantôme de l'aide est-il montré ? */
+  ghostShown(): boolean {
+    return this.ghostPivot.visible;
+  }
+
+  /** Le pli fantôme, en boucle : il apparaît, se rabat, se pose un instant, s'efface. */
+  private animateGhost(time: number): void {
+    const g = this.ghostTurn;
+    if (!g || !this.ghostPivot.visible) return;
+    if (this.anim || this.solved) {
+      this.ghostPivot.visible = false;
+      return;
+    }
+    const PERIOD = 2.4;
+    const t = ((time - g.t0) % PERIOD + PERIOD) % PERIOD;
+    const k = Math.min(1, Math.max(0, (t - 0.35) / 0.9));
+    const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    this.ghostPivot.quaternion.setFromAxisAngle(g.axis, g.sign * Math.PI * e);
+    this.ghostMat.opacity = 0.55 * Math.min(1, t / 0.3) * Math.min(1, Math.max(0, (PERIOD - t) / 0.4));
   }
 
   /** Recouvre la partie de la feuille qui se rabat avec ce pli. */
@@ -625,6 +674,8 @@ export class FoldView implements PuzzleView {
     this.lines.clear();
     this.lineFolds.clear();
     this.previewMain.visible = this.previewAlt.visible = this.previewHint.visible = false;
+    this.ghostPivot.visible = false;
+    this.ghostTurn = null;
     this.pickables.length = 0;
     this.pickables.push(this.resetPick);
     this.state = this.encode();
@@ -694,6 +745,7 @@ export class FoldView implements PuzzleView {
   update(dt: number, time: number): void {
     this.time = time;
     this.hintPulse(time);
+    this.animateGhost(time);
     if (this.anim) {
       const a = this.anim;
       a.t = Math.min(1, a.t + dt / 0.55);
