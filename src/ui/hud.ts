@@ -14,6 +14,7 @@ export interface HudCallbacks {
   onSymbols: (on: boolean) => void;
   onHints: (on: boolean) => void;
   onMusic: (v: number) => void;
+  onMusicMode: (m: 'morceaux' | 'generee' | 'aucune') => void;
   onComfort: (patch: Partial<Settings>) => void;
   onPause: () => void;
   onReset: () => void;
@@ -116,6 +117,13 @@ export class Hud {
             <summary>Réglages</summary>
             <label>Volume <input type="range" min="0" max="1" step="0.05" data-setting="volume" /></label>
             <label>Musique <input type="range" min="0" max="1" step="0.05" data-setting="music" /></label>
+            <label>Musique jouée
+              <select data-setting="musicMode">
+                <option value="morceaux">Morceaux</option>
+                <option value="generee">Générée</option>
+                <option value="aucune">Aucune</option>
+              </select>
+            </label>
             <label>Sensibilité <input type="range" min="0.0008" max="0.005" step="0.0001" data-setting="sensitivity" /></label>
             <label>Qualité graphique
               <select data-setting="quality">
@@ -237,6 +245,9 @@ export class Hud {
     const music = this.root.querySelector<HTMLInputElement>('[data-setting="music"]')!;
     music.value = String(settings.music ?? 0.5);
     music.addEventListener('input', () => cb.onMusic(Number(music.value)));
+    const musicMode = this.root.querySelector<HTMLSelectElement>('[data-setting="musicMode"]')!;
+    musicMode.value = settings.musicMode ?? 'morceaux';
+    musicMode.addEventListener('change', () => cb.onMusicMode(musicMode.value as 'morceaux' | 'generee' | 'aucune'));
     const q = (k: string) => this.root.querySelector<HTMLInputElement>(`[data-setting="${k}"]`)!;
     const guides = q('guides');
     guides.checked = settings.guides !== false;
@@ -328,6 +339,16 @@ export class Hud {
     this.gestureKey = '?';
     this.pauseBtn.hidden = !this.touch;
     this.soundBtn.hidden = !(this.touch || this.muted);
+  }
+
+  /** le menu (écran titre ou pause) est-il ouvert ? */
+  get menuOpen(): boolean {
+    return !this.title.hidden;
+  }
+
+  /** un écran de fin est-il affiché ? */
+  get endingOpen(): boolean {
+    return !!this.root.querySelector('.overlay.ending');
   }
 
   setCrosshairActive(active: boolean): void {

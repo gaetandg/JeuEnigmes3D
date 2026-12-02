@@ -1,4 +1,6 @@
 import type { Surface } from '../world/terrain.ts';
+import { TrackPlayer } from './music.ts';
+import type { MusicMode, MusicPlace } from './music.ts';
 
 /**
  * Sons générés en Web Audio (aucun fichier) : vent, vagues, clics, carillons.
@@ -35,6 +37,12 @@ export class Audio {
   private nextBar = 0;
   private zone: Zone = 'jardin';
   musicVolume = 0.5;
+  /** les morceaux (fichiers) ; la musique générée prend le relais là où il n'y en a pas */
+  readonly tracks = new TrackPlayer(`${import.meta.env.BASE_URL}music/`);
+  musicMode: MusicMode = 'morceaux';
+  private musicPlace: MusicPlace | null = null;
+  /** part de la musique générée (0 : elle se tait, un morceau joue) */
+  private generated = 1;
   volume = 0.7;
 
   start(): void {
@@ -59,6 +67,11 @@ export class Audio {
     this.reverb.connect(wet).connect(this.master);
     this.ambient();
     this.startMusic();
+    this.tracks.attach(ctx, this.master);
+    this.tracks.setVolume(this.musicVolume);
+    this.tracks.onFail = () => this.refreshMusic();
+    this.tracks.retry();
+    this.refreshMusic();
     this.setUnderground(this.under);
   }
 
@@ -124,7 +137,53 @@ export class Audio {
 
   setMusicVolume(v: number): void {
     this.musicVolume = v;
-    if (this.music) this.music.gain.value = v * 0.6;
+    this.tracks.setVolume(v);
+    this.applyGenerated();
+  }
+
+  /** Morceaux, musique générée seule, ou rien. */
+  setMusicMode(m: MusicMode): void {
+    this.musicMode = m;
+    this.refreshMusic();
+  }
+
+  /** Le lieu, pour les morceaux (le jardin, l'atelier… le menu, la fin). */
+  setMusicPlace(p: MusicPlace): void {
+    if (p === this.musicPlace) return;
+    this.musicPlace = p;
+    this.refreshMusic();
+  }
+
+  /** Pendant les grands moments, la musique se met en retrait (1 : normal). */
+  setMusicDuck(k: number): void {
+    this.tracks.setDuck(k);
+  }
+
+  /** Un morceau pour ce lieu ? sinon la musique générée (ou rien, selon le réglage). */
+  private refreshMusic(): void {
+    const tracks = this.musicMode === 'morceaux' && this.tracks.has(this.musicPlace);
+    this.tracks.want(tracks ? this.musicPlace : null);
+    this.generated = this.musicMode === 'aucune' || tracks ? 0 : 1;
+    this.applyGenerated();
+  }
+
+  private applyGenerated(): void {
+    if (!this.ctx || !this.music) return;
+    const t = this.ctx.currentTime;
+    this.music.gain.cancelScheduledValues(t);
+    this.music.gain.setTargetAtTime(this.musicVolume * 0.6 * this.generated, t, 1.2);
+  }
+
+  /** tests : ce que joue la musique */
+  musicState(): { mode: MusicMode; place: MusicPlace | null; track: MusicPlace | null; resting: boolean; generated: boolean } {
+    return { mode: this.musicMode, place: this.musicPlace, track: this.tracks.playing, resting: this.tracks.resting, generated: this.generated > 0 };
+  }
+
+  /** tests : les fichiers disponibles changent */
+  setMusicFiles(files: Partial<Record<MusicPlace, string>>): void {
+    this.tracks.files = files;
+    this.tracks.place = null;
+    this.refreshMusic();
   }
 
   setZone(z: Zone): void {
@@ -138,7 +197,7 @@ export class Audio {
   private startMusic(): void {
     const ctx = this.ctx!;
     this.music = ctx.createGain();
-    this.music.gain.value = this.musicVolume * 0.6;
+    this.music.gain.value = this.musicVolume * 0.6 * this.generated;
     this.music.connect(this.master!);
     this.music.connect(this.reverb!);
     this.nextBar = ctx.currentTime + 1;

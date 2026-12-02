@@ -52,6 +52,7 @@ import { DesktopInput, Player } from './player.ts';
 import { TouchInput } from './touch.ts';
 import { Audio } from './audio.ts';
 import type { Zone } from './audio.ts';
+import type { MusicMode, MusicPlace } from './music.ts';
 import { clearSave, loadSave, writeSave } from './progress.ts';
 import type { Quality, SaveData, Settings } from './progress.ts';
 import { Hud } from '../ui/hud.ts';
@@ -571,6 +572,31 @@ export class Game {
       this.anchors.set(p.id, a);
     }
     return a;
+  }
+
+  /** Le lieu, pour les morceaux : comme les zones, plus l'Observatoire et la Grotte des Échos. */
+  private musicPlaceAt(x: number, z: number): MusicPlace {
+    if (Math.hypot(x - OBS.x, z - OBS.z) < OBS.r + 15) return 'observatoire';
+    if (Math.hypot(x - ECHO.x, z - ECHO.z) < ECHO.r + 15) return 'echos';
+    return this.zoneAt(x, z);
+  }
+
+  /** a-t-on déjà commencé à jouer ? (avant : l'écran titre a son morceau) */
+  private everStarted = false;
+  /** depuis combien de temps le menu est ouvert (le morceau du menu ne vient qu'après 2 s) */
+  private menuFor = 0;
+  private musicClock = 0;
+
+  /** Quel morceau : la fin pendant les grandes séquences, le menu, ou le lieu où l'on est. */
+  private updateMusic(dt: number): void {
+    const menu = !!this.hud?.menuOpen;
+    this.menuFor = menu ? this.menuFor + dt : 0;
+    const ending = !!(this.cinematic || this.finale || this.rootsEnd || this.obsEnd || this.depart) || !!this.hud?.endingOpen;
+    const pos = this.player.position;
+    const place: MusicPlace = ending ? 'fin' : menu && (!this.everStarted || this.menuFor > 2) ? 'titre' : this.musicPlaceAt(pos.x, pos.z);
+    this.audio.setMusicPlace(place);
+    // les autres grands moments (l'île qui monte, la plongée…) : la musique en retrait
+    this.audio.setMusicDuck(this.busy && !ending ? 0.4 : 1);
   }
 
   /** Zone où se trouve le joueur (pour la musique). */
@@ -1906,6 +1932,13 @@ export class Game {
     };
     this.toggleMute = toggleMute;
     this.audio.setMusicVolume(settings.music ?? 0.5);
+    this.audio.setMusicMode(settings.musicMode === 'generee' || settings.musicMode === 'aucune' ? settings.musicMode : 'morceaux');
+    // l'écran titre a son morceau : le son s'éveille au premier geste, même avant « Commencer »
+    const wake = () => {
+      if (!this.everStarted) this.audio.start();
+    };
+    window.addEventListener('pointerdown', wake, { once: true });
+    window.addEventListener('keydown', wake, { once: true });
     this.player.sensitivity = settings.sensitivity;
     this.applyQuality(settings.quality ?? 'haute');
     this.setSymbols(!!settings.symbols);
@@ -1917,6 +1950,7 @@ export class Game {
     this.hud = new Hud(this.opts.ui, {
       onStart: () => {
         this.audio.start();
+        this.everStarted = true;
         if (touchInput) {
           touchInput.enabled = true;
           this.playing = true;
@@ -1952,6 +1986,10 @@ export class Game {
       onComfort: (patch) => {
         this.applyComfort(patch);
         saveSettings(patch);
+      },
+      onMusicMode: (m: MusicMode) => {
+        this.audio.setMusicMode(m);
+        saveSettings({ musicMode: m });
       },
       onMusic: (v) => {
         this.audio.setMusicVolume(v);
@@ -2023,6 +2061,7 @@ export class Game {
         this.persist();
       } else {
         this.audio.start();
+        this.everStarted = true;
         this.playing = true;
         this.hud!.hideTitle();
       }
@@ -2488,6 +2527,11 @@ export class Game {
     }
     this.updateHover();
     this.audio.setSeaProximity(this.caveMix > 0.5 ? 0.15 : 1 - Math.min(1, Math.max(0, (this.player.position.y - 2) / 6)));
+    this.musicClock += dt;
+    if (this.musicClock >= 0.5) {
+      this.updateMusic(this.musicClock);
+      this.musicClock = 0;
+    }
     this.stuckClock += dt;
     if (this.stuckClock >= 1) {
       this.updateStuck(this.stuckClock);

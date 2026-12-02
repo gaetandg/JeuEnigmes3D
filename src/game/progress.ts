@@ -14,6 +14,8 @@ export interface Settings {
   hints?: boolean;
   /** volume de la musique (0..1) */
   music?: number;
+  /** quelle musique : les morceaux (repli sur la générée), la générée seule, ou aucune */
+  musicMode?: 'morceaux' | 'generee' | 'aucune';
   /** champ de vision (degrés) */
   fov?: number;
   invertY?: boolean;
