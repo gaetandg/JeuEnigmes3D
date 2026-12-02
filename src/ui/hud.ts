@@ -170,7 +170,7 @@ export class Hud {
           </details>
           <p class="help">${touch
             ? 'Pouce gauche : marcher · Glisser à droite : regarder<br/>Toucher : agir · Appui long : agir en sens inverse'
-            : 'Souris : regarder · ZQSD / WASD / flèches : marcher · Maj : courir<br/>Clic gauche : agir · Clic droit : agir en sens inverse · H : aide · M : couper le son · Échap : pause'}</p>
+            : 'Souris : regarder · ZQSD / WASD / flèches : marcher · Maj : courir · molette enfoncée : courir tout droit<br/>Clic gauche : agir · Clic droit : agir en sens inverse · H : aide · M : couper le son · Échap : pause'}</p>
         </div>
       </div>`;
     this.title = this.root.querySelector('.overlay')!;

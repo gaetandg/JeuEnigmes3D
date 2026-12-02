@@ -2883,6 +2883,11 @@ export class Game {
     this.updateGuides();
   }
 
+  /** tests : les clics et la molette arrivent au jeu comme si la souris était verrouillée */
+  pretendLocked(): void {
+    if (this.input) this.input.locked = true;
+  }
+
   hoveredPiece(): { id: string; k: number } | null {
     return this.hovered ? { id: this.hovered.panel.id, k: this.hovered.k } : null;
   }

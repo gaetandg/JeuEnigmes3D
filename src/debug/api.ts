@@ -35,6 +35,10 @@ export function exposeDebugApi(game: Game): void {
     },
     interact: (id: string, k: number, reverse = false) => game.interactPanel(id, k, reverse),
     aim: (id: string, k: number) => game.aimAt(id, k),
+    /** la souris comme si elle était verrouillée sur le jeu (les tests n'obtiennent pas toujours le verrou) */
+    pretendLocked: () => game.pretendLocked(),
+    /** ce que les commandes demandent au joueur (avancer, aller de côté, courir) */
+    moveState: () => ({ ...game.player.move }),
     state: (id: string) => game.panels.get(id)?.state.slice(),
     gateOpen: (id: string) => game.gates.get(id)?.open ?? -1,
     advance: (s: number) => game.advance(s),

@@ -382,3 +382,28 @@ test("les deux gestes, discrets dans un coin : pliage à double sens, tuyaux à 
   await expect(hint.locator('.g-chip')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+test('tout à la souris : la molette enfoncée fait courir tout droit, relâchée on s’arrête', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => localStorage.clear());
+  await page.goto('./?debug');
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
+  await page.locator('[data-action="start"]').click();
+  // sur la plage du départ, face au chemin
+  await page.evaluate(() => {
+    window.__game.teleport(0, 89.5, 0);
+    window.__game.pretendLocked();
+  });
+  const canvas = page.locator('canvas').first();
+  const p0 = await page.evaluate(() => window.__game.player());
+  await canvas.dispatchEvent('mousedown', { button: 1 });
+  expect(await page.evaluate(() => window.__game.moveState())).toEqual({ forward: 1, right: 0, run: true });
+  // droit devant (vers -z), en courant
+  await page.waitForFunction((z0) => window.__game.player().z < z0 - 2, p0.z, { timeout: 20_000 });
+  // relâchée : on s'arrête
+  await page.evaluate(() => document.dispatchEvent(new MouseEvent('mouseup', { button: 1 })));
+  expect(await page.evaluate(() => window.__game.moveState())).toEqual({ forward: 0, right: 0, run: false });
+  expect(errors).toEqual([]);
+});

@@ -130,8 +130,23 @@ export class DesktopInput {
       if (this.locked) this.player.look(e.movementX, e.movementY);
     });
     canvas.addEventListener('mousedown', (e) => {
-      if (this.locked) this.onClick?.(e.button);
+      if (!this.locked) return;
+      // la molette enfoncée : courir tout droit (on dirige à la souris), pour jouer sans clavier
+      if (e.button === 1) {
+        e.preventDefault();
+        this.keys.add('Mouse1');
+        this.sync();
+        return;
+      }
+      this.onClick?.(e.button);
     });
+    // relâchée n'importe où (la souris est verrouillée, mais un menu peut s'ouvrir entre-temps)
+    document.addEventListener('mouseup', (e) => {
+      if (e.button !== 1 || !this.keys.delete('Mouse1')) return;
+      this.sync();
+    });
+    // pas de défilement automatique du navigateur au clic molette
+    canvas.addEventListener('auxclick', (e) => e.preventDefault());
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === canvas;
@@ -156,8 +171,9 @@ export class DesktopInput {
   private sync(): void {
     const k = (c: string) => this.keys.has(c);
     // KeyW etc. sont des positions physiques : ZQSD sur AZERTY, WASD sur QWERTY
-    this.player.move.forward = (k('KeyW') || k('ArrowUp') ? 1 : 0) - (k('KeyS') || k('ArrowDown') ? 1 : 0);
+    const wheel = k('Mouse1');
+    this.player.move.forward = (k('KeyW') || k('ArrowUp') || wheel ? 1 : 0) - (k('KeyS') || k('ArrowDown') ? 1 : 0);
     this.player.move.right = (k('KeyD') || k('ArrowRight') ? 1 : 0) - (k('KeyA') || k('ArrowLeft') ? 1 : 0);
-    this.player.move.run = k('ShiftLeft') || k('ShiftRight');
+    this.player.move.run = k('ShiftLeft') || k('ShiftRight') || wheel;
   }
 }

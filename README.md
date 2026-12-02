@@ -35,6 +35,7 @@ est résolu et ce qui reste à faire (sans un mot : des lanternes, et un anneau 
 | Regarder | souris |
 | Se déplacer | ZQSD / WASD / flèches |
 | Courir | Maj |
+| Courir tout droit (tout à la souris) | maintenir la molette enfoncée |
 | Interagir | clic gauche (clic droit : sens inverse) |
 | Aide | H |
 | Couper / remettre le son | M |
