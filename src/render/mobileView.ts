@@ -6,6 +6,7 @@ import { stoneMaterial } from '../world/props.ts';
 import type { InteractResult, PuzzleView } from './puzzleView.ts';
 import { pulse } from './hints.ts';
 import { mergeMeshes } from './merge.ts';
+import { STONE_COLORS } from './stoneColors.ts';
 
 export interface MobilePlacement {
   x: number;
@@ -22,7 +23,6 @@ export interface MobilePlacement {
 }
 
 /** Couleur de chaque poids (1 à 4) : du galet clair à la pierre sombre. */
-const STONE_COLORS = ['#e2dccf', '#9fb6cc', '#c99c5e', '#6f5a80'];
 
 interface Bar {
   group: THREE.Group;

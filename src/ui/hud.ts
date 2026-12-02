@@ -210,7 +210,7 @@ export class Hud {
       void import('../game/solutions.ts').then(({ allSolutions }) => {
         solList.innerHTML = allSolutions()
           .map((g) => `<h4>${esc(g.group)}</h4><p class="sol-legend">${esc(g.legend)}</p><ul>${g.items
-            .map((i) => `<li class="sol-item" data-id="${esc(i.id)}"><b>${esc(i.label)}</b> : ${i.steps.map(esc).join(' ; ')}</li>`)
+            .map((i) => `<li class="sol-item" data-id="${esc(i.id)}"><b>${esc(i.label)}</b> : ${g.multiline ? '<br/>' : ''}${i.steps.map(esc).join(g.multiline ? '<br/>' : ' ; ')}</li>`)
             .join('')}</ul>`)
           .join('');
         markCurrent();

@@ -435,7 +435,7 @@ test('menu triche : les solutions de toutes les énigmes, en texte, l’énigme 
   await expect(list.locator('.sol-item.current')).toHaveAttribute('data-id', 'p6');
   await page.locator('[data-cheat="target"]').selectOption('m1');
   await expect(list.locator('.sol-item.current')).toHaveAttribute('data-id', 'm1');
-  await expect(list.locator('.sol-item.current')).toContainText('barre du haut');
+  await expect(list.locator('.sol-item.current')).toContainText('barre du haut : blanc | bleu / rien');
   await page.screenshot({ path: 'test-results/triche-solutions.png' });
   expect(errors).toEqual([]);
 });
