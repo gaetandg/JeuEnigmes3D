@@ -1451,6 +1451,8 @@ export class Game {
 
   readonly boat = new PaperBoat();
   hoveredBoat = false;
+  /** un bouton de taille de la Grotte des Échos, visé */
+  hoveredEcho: THREE.Mesh | null = null;
   private shadowAge = SHADOW_EVERY;
   depart: { t: number; shown: boolean } | null = null;
 
@@ -1608,6 +1610,14 @@ export class Game {
     };
     const known = (z: string) => (z === 'ciel' ? !!this.save.sky : z === 'racines' ? !!this.save.deep : z === 'bulle' ? !!this.save.bubble : z === 'observatoire' ? !!this.save.observatory : true);
     this.hud?.setJournal(NOTES.filter((n) => read.has(n.id) || known(n.zone)).map((n) => ({ zone: labels[n.zone] ?? n.zone, text: read.has(n.id) ? n.text : null })));
+  }
+
+  /** Vise un bouton de taille de la Grotte des Échos (tests). */
+  aimAtEchoButton(kind: string, tier: number): void {
+    const b = this.echo.world.buttons.find((x) => x.userData.echo === kind && x.userData.tier === tier);
+    if (!b) throw new Error(`bouton ${kind}/${tier} introuvable`);
+    const d = b.getWorldPosition(new THREE.Vector3()).sub(this.player.position);
+    this.player.place(this.player.position.x, this.player.position.z, Math.atan2(-d.x, -d.z), Math.atan2(d.y, Math.hypot(d.x, d.z)));
   }
 
   /** Vise la barque du 100 % (tests). */
@@ -2225,6 +2235,11 @@ export class Game {
       this.startDepart();
       return;
     }
+    if (this.hoveredEcho) {
+      this.audio.click();
+      this.echo.press(this.hoveredEcho);
+      return;
+    }
     if (!this.hovered) return;
     this.interactPanel(this.hovered.panel.id, this.hovered.k, reverse);
   }
@@ -2290,13 +2305,24 @@ export class Game {
       this.hoveredBoat = boat;
       this.boat.setHover(boat);
     }
-    const next = hit && !note && !boat ? { panel: hit.object.userData.panel as PuzzleView, k: hit.object.userData.k as number } : null;
+    // les boutons de taille de la Grotte des Échos (ceux des alcôves allumées)
+    let echoBtn: THREE.Mesh | null = null;
+    if (this.nearEcho && !this.busy && !note && !boat) {
+      const live = this.echo.world.buttons.filter((b) => b.parent!.parent!.visible);
+      const eh = this.raycaster.intersectObjects(live, false)[0];
+      if (eh && eh.distance <= 3.5 && (!hit || eh.distance < hit.distance)) echoBtn = eh.object as THREE.Mesh;
+    }
+    if (echoBtn !== this.hoveredEcho) {
+      this.hoveredEcho = echoBtn;
+      this.echo.world.hoverButton(echoBtn);
+    }
+    const next = hit && !note && !boat && !echoBtn ? { panel: hit.object.userData.panel as PuzzleView, k: hit.object.userData.k as number } : null;
     if (this.hovered && (!next || next.panel !== this.hovered.panel || next.k !== this.hovered.k)) {
       this.hovered.panel.setHover(null);
     }
     this.hovered = next;
     if (next) next.panel.setHover(next.k);
-    this.hud?.setCrosshairActive(!!next || !!note || boat);
+    this.hud?.setCrosshairActive(!!next || !!note || boat || !!echoBtn);
     // la carte d'un billet se range quand on s'éloigne
     if (this.noteAt && this.hud?.noteOpen && this.noteAt.distanceTo(this.player.position) > 3) {
       this.hud.closeNote();
@@ -2391,7 +2417,7 @@ export class Game {
     this.updateLighthouseDoor(dt);
     this.observatory.update(this.time);
     this.obsNotes.update(this.time);
-    this.echo.update(dt, this.time, this.player.position);
+    this.echo.update(dt, this.time);
     this.bubble.setOpen(this.bubbleOpen);
     this.bubble.update(this.time);
     this.bubbleNotes.update(this.time);
@@ -2820,7 +2846,7 @@ export class Game {
       this.checkEchoPassage();
       this.checkObsPassage();
       this.updateLighthouseDoor(0.05);
-      this.echo.update(0.05, this.time, this.player.position);
+      this.echo.update(0.05, this.time);
       this.bubble.setOpen(this.bubbleOpen);
       this.cave.update(this.time);
       this.updateDay(0.05);

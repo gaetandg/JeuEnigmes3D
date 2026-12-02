@@ -18,7 +18,7 @@ import { VaseView } from '../render/vaseView.ts';
 import type { PuzzleView } from '../render/puzzleView.ts';
 import { buildEchoCave } from '../world/echo.ts';
 import type { EchoWorld } from '../world/echo.ts';
-import { ECHO, ECHO_MODULES, echoStones } from '../world/layout.ts';
+import { ECHO_MODULES } from '../world/layout.ts';
 import type { EchoLang } from '../world/layout.ts';
 import type { Colliders } from './colliders.ts';
 
@@ -49,16 +49,14 @@ export interface EchoSave {
 export const echoId = (kind: EchoLang): string => `echo-${kind}`;
 export const isEchoId = (id: string): boolean => id.startsWith('echo-');
 
-/** temps de rester sur une pierre de taille avant qu'elle ne compte (on ne change pas par mégarde) */
-const DWELL = 0.5;
 /** après une énigme résolue, une nouvelle se forme au bout de… */
 const NEXT_AFTER = 2.4;
 
 /**
  * La Grotte des Échos : six alcôves, une par langage, chacune avec une énigme tirée au hasard.
  * Une alcôve s'allume quand on a maîtrisé son langage (sa grande énigme est résolue). Résoudre
- * fait pousser un cristal aux parois, puis une nouvelle énigme se forme. Trois pierres à côté
- * choisissent la taille (petite, moyenne, grande) : on s'y tient un instant.
+ * fait pousser un cristal aux parois, puis une nouvelle énigme se forme. Trois boutons au pied
+ * de chaque énigme choisissent la taille (petite, moyenne, grande) : un clic, une nouvelle énigme.
  */
 export class EchoCave {
   readonly world: EchoWorld;
@@ -69,7 +67,6 @@ export class EchoCave {
   private waiting = new Map<number, EchoLang>();
   /** alcôves dont l'énigme est résolue et qui attendent la suivante (instant prévu) */
   private renew = new Map<EchoLang, number>();
-  private dwell: { kind: EchoLang; tier: number; t: number } | null = null;
   /** combien d'énigmes se sont déjà formées dans chaque alcôve (tests) */
   readonly gens = new Map<EchoLang, number>();
   private time = 0;
@@ -199,7 +196,7 @@ export class EchoCave {
   }
 
   /**
-   * Une pierre de taille : une NOUVELLE énigme de cette taille se forme, toujours (même si c'est
+   * Un bouton de taille : une NOUVELLE énigme de cette taille se forme, toujours (même si c'est
    * déjà la taille choisie : c'est ainsi qu'on en demande une autre quand celle-ci ne plaît pas).
    */
   renewWith(kind: EchoLang, tier: Tier): void {
@@ -218,8 +215,9 @@ export class EchoCave {
     this.renewWith(kind, tier);
   }
 
-  /** Les pierres de taille (on s'y tient un instant), et les énigmes qui se renouvellent. */
-  update(dt: number, time: number, player: THREE.Vector3): void {
+  /** Les énigmes résolues se renouvellent. */
+  update(dt: number, time: number): void {
+    void dt;
     this.time = time;
     this.world.update(time);
     for (const [kind, at] of this.renew) {
@@ -227,30 +225,12 @@ export class EchoCave {
       this.renew.delete(kind);
       if (this.unlocked.has(kind)) this.request(kind);
     }
-    if (Math.hypot(player.x - ECHO.x, player.z - ECHO.z) > ECHO.r) {
-      this.dwell = null;
-      return;
-    }
-    let on: { kind: EchoLang; tier: number } | null = null;
-    for (const m of ECHO_MODULES) {
-      if (!this.unlocked.has(m.kind)) continue;
-      echoStones(m).forEach((s, tier) => {
-        if (Math.hypot(player.x - s.x, player.z - s.z) < s.r + 0.15) on = { kind: m.kind, tier };
-      });
-    }
-    if (!on) {
-      // descendu trop tôt : l'anneau revient à la taille choisie
-      if (this.dwell && this.dwell.t < DWELL) this.world.setTier(this.dwell.kind, this.tierOf(this.dwell.kind));
-      this.dwell = null;
-      return;
-    }
-    const cur = on as { kind: EchoLang; tier: number };
-    if (!this.dwell || this.dwell.kind !== cur.kind || this.dwell.tier !== cur.tier) {
-      if (this.dwell && this.dwell.t < DWELL) this.world.setTier(this.dwell.kind, this.tierOf(this.dwell.kind));
-      this.dwell = { ...cur, t: 0 };
-    }
-    this.dwell.t += dt;
-    if (this.dwell.t < DWELL) this.world.setTier(cur.kind, cur.tier, this.dwell.t / DWELL);
-    else if (this.dwell.t - dt < DWELL) this.renewWith(cur.kind, cur.tier as Tier);
+  }
+
+  /** Un bouton de taille : une NOUVELLE énigme de cette taille, toujours. */
+  press(button: THREE.Mesh): void {
+    const kind = button.userData.echo as EchoLang;
+    if (!this.unlocked.has(kind)) return;
+    this.renewWith(kind, button.userData.tier as Tier);
   }
 }
