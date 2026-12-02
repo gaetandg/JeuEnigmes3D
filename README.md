@@ -45,7 +45,7 @@ Sur **téléphone / tablette** : pouce gauche = joystick (pousser loin pour cour
 glisser à droite = regarder, toucher = agir, appui long = agir en sens inverse,
 bouton ❚❚ = pause, petit haut-parleur en haut à gauche = couper / remettre le son. La qualité graphique passe en « basse » automatiquement.
 
-**Réglages** : volume, musique (générée, une tonalité par zone), sensibilité, qualité graphique (haute / moyenne / basse),
+**Réglages** : volume, musique (des morceaux doux, un par lieu, en fondu enchaîné ; la musique générée, une tonalité par zone, là où il n'y en a pas ; ou aucune, voir [docs/MUSIQUE.md](docs/MUSIQUE.md)), sensibilité, qualité graphique (haute / moyenne / basse),
 symboles des couleurs pour les personnes daltoniennes (▲ rouge, ■ vert, ● bleu, ✚ jaune ; sur les panneaux de lumière et sur les billes et leurs creux),
 aide à la demande (après un moment devant une énigme, une lanterne apparaît ; touche H, bouton Y ou
 toucher la lanterne : la pièce à toucher, puis le bon bouton, puis pas à pas),

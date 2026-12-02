@@ -115,6 +115,13 @@ export function exposeDebugApi(game: Game): void {
     aimEcho: (kind: EchoLang, tier: number) => game.aimAtEchoButton(kind, tier),
     /** le bouton de taille visé (null : aucun) */
     hoveredEcho: () => (game.hoveredEcho ? { kind: game.hoveredEcho.userData.echo as string, tier: game.hoveredEcho.userData.tier as number } : null),
+    /** la musique : réglage, lieu, morceau entendu, silence entre deux passages, musique générée */
+    music: () => game.audio.musicState(),
+    /** tests : les morceaux disponibles (lieu → fichier dans music/) */
+    musicFiles: (files: Record<string, string>) => game.audio.setMusicFiles(files),
+    /** tests : écourter le silence entre deux passages */
+    musicSkipRest: () => game.audio.tracks.skipRest(),
+    musicMode: (m: 'morceaux' | 'generee' | 'aucune') => game.audio.setMusicMode(m),
     /** le son est-il coupé (touche M) ? */
     muted: () => game.audio.muted,
     /** la barque du 100 % : là, visée, en route, partie */

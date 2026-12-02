@@ -439,3 +439,45 @@ test('menu triche : les solutions de toutes les énigmes, en texte, l’énigme 
   await page.screenshot({ path: 'test-results/triche-solutions.png' });
   expect(errors).toEqual([]);
 });
+
+test('musique : un morceau par lieu, fondu, silence entre deux passages, repli sur la musique générée', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // des morceaux de test (une note de 2 s) ; « absent » n'existe pas
+  await page.route('**/music/test.mp3', (r) => r.fulfill({ path: 'tests/fixtures/musique-test.mp3', contentType: 'audio/mpeg' }));
+  await page.route('**/music/absent.mp3', (r) => r.fulfill({ status: 404, body: '' }));
+  await page.addInitScript(() => localStorage.clear());
+  await page.goto('./?debug');
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
+  await page.evaluate(() => window.__game.musicFiles({ titre: 'test.mp3', jardin: 'test.mp3', atelier: 'test.mp3', cloitre: 'absent.mp3' }));
+  const music = () => page.evaluate(() => window.__game.music());
+  const until = (f: (m: Awaited<ReturnType<typeof music>>) => boolean, what: string) =>
+    expect.poll(async () => f(await music()), { message: what, timeout: 20_000 }).toBe(true);
+  // l'écran titre : son morceau, dès le premier geste
+  await page.locator('details > summary').first().click();
+  await until((m) => m.place === 'titre' && m.track === 'titre' && !m.generated, 'le morceau de l\'écran titre');
+  // on joue, au départ (le jardin) : fondu vers son morceau
+  await page.locator('[data-action="start"]').click();
+  await until((m) => m.place === 'jardin' && m.track === 'jardin', 'le morceau du jardin');
+  // à l'atelier : le sien
+  await page.evaluate(() => window.__game.view('p1'));
+  await until((m) => m.place === 'atelier' && m.track === 'atelier', 'le morceau de l\'atelier');
+  // fini (2 s) : un silence, l'ambiance seule… puis il revient
+  await until((m) => m.resting && m.track === null && !m.generated, 'un silence après le morceau');
+  await page.evaluate(() => window.__game.musicSkipRest());
+  await until((m) => m.track === 'atelier' && !m.resting, 'le morceau revient');
+  // le cloître : fichier absent, la musique générée prend le relais
+  await page.evaluate(() => window.__game.view('o1'));
+  await until((m) => m.place === 'cloitre' && m.track === null && m.generated, 'repli sur la musique générée');
+  // réglage « générée » : plus aucun morceau, même là où il y en a
+  await page.evaluate(() => {
+    window.__game.musicMode('generee');
+    window.__game.view('p1');
+  });
+  await until((m) => m.place === 'atelier' && m.track === null && m.generated, 'musique générée seule');
+  // « aucune » : ni l'une ni l'autre
+  await page.evaluate(() => window.__game.musicMode('aucune'));
+  await until((m) => m.track === null && !m.generated, 'pas de musique');
+  expect(errors).toEqual([]);
+});
