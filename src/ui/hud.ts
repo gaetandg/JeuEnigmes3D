@@ -167,6 +167,10 @@ export class Hud {
             <div class="cheat-actions">
               <button class="ghost" data-cheat="watch">Voir la cinématique</button>
             </div>
+            <details class="solutions">
+              <summary>Solutions de toutes les énigmes (texte)</summary>
+              <div class="sol-list"></div>
+            </details>
           </details>
           <p class="help">${touch
             ? 'Pouce gauche : marcher · Glisser à droite : regarder<br/>Toucher : agir · Appui long : agir en sens inverse'
@@ -182,6 +186,31 @@ export class Hud {
     });
     this.helpLamp = this.root.querySelector<HTMLButtonElement>('.help-lamp')!;
     this.helpLamp.addEventListener('click', () => cb.onHelp());
+    // les solutions : calculées par les solveurs à la première ouverture (module chargé à part)
+    const solBox = this.root.querySelector<HTMLDetailsElement>('details.solutions')!;
+    const solList = solBox.querySelector<HTMLElement>('.sol-list')!;
+    const markCurrent = () => {
+      for (const li of solList.querySelectorAll('.sol-item')) li.classList.toggle('current', (li as HTMLElement).dataset.id === target.value);
+      solList.querySelector('.sol-item.current')?.scrollIntoView({ block: 'nearest' });
+    };
+    solBox.addEventListener('toggle', () => {
+      if (!solBox.open || solList.childElementCount) {
+        if (solBox.open) markCurrent();
+        return;
+      }
+      solList.textContent = '…';
+      void import('../game/solutions.ts').then(({ allSolutions }) => {
+        solList.innerHTML = allSolutions()
+          .map((g) => `<h4>${esc(g.group)}</h4><p class="sol-legend">${esc(g.legend)}</p><ul>${g.items
+            .map((i) => `<li class="sol-item" data-id="${esc(i.id)}"><b>${esc(i.label)}</b> : ${i.steps.map(esc).join(' ; ')}</li>`)
+            .join('')}</ul>`)
+          .join('');
+        markCurrent();
+      });
+    });
+    target.addEventListener('change', () => {
+      if (solBox.open) markCurrent();
+    });
     const place = this.root.querySelector<HTMLSelectElement>('[data-cheat="place"]')!;
     this.root.querySelector('[data-cheat="tp"]')!.addEventListener('click', () => {
       cb.onTeleport(place.value);

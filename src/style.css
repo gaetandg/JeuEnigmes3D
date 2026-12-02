@@ -260,6 +260,15 @@ input[type='checkbox'] { width: 20px; height: 20px; accent-color: var(--accent);
 .cheat-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .cheat-actions button { flex: 1 1 45%; }
 .cheat-note { font-size: 12px; opacity: 0.7; margin: 4px 0 0; }
+/* les solutions, en texte : une liste qui défile, l'énigme choisie surlignée */
+.solutions { margin-top: 8px; }
+.solutions summary { cursor: pointer; font-size: 13px; }
+.sol-list { max-height: 42vh; overflow: auto; margin-top: 6px; padding-right: 4px; font-size: 12px; line-height: 1.45; text-align: left; }
+.sol-list h4 { margin: 10px 0 2px; font-size: 13px; }
+.sol-list .sol-legend { margin: 0 0 4px; opacity: 0.7; font-style: italic; }
+.sol-list ul { margin: 0; padding-left: 16px; }
+.sol-list li { margin: 2px 0; }
+.sol-list li.current { background: rgba(255, 214, 120, 0.22); border-radius: 4px; }
 
 /* billet du gardien, lu à l'écran */
 .note-card {
