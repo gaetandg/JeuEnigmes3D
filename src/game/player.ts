@@ -106,10 +106,15 @@ export class DesktopInput {
   onLockChange: ((locked: boolean) => void) | null = null;
   /** touche H : demander de l'aide */
   onHelp: (() => void) | null = null;
+  /** touche M : couper ou remettre le son (en jeu comme dans le menu) */
+  onMute: (() => void) | null = null;
 
   constructor(private canvas: HTMLCanvasElement, private player: Player) {
     window.addEventListener('keydown', (e) => {
       if (e.code === 'KeyH' && !e.repeat && this.locked) this.onHelp?.();
+      // M : le son (sauf quand on tape dans un champ du menu)
+      const typing = e.target instanceof HTMLInputElement && e.target.type !== 'range' && e.target.type !== 'checkbox';
+      if (e.code === 'KeyM' && !e.repeat && !typing) this.onMute?.();
       this.keys.add(e.code);
       this.sync();
     });

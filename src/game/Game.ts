@@ -1658,6 +1658,8 @@ export class Game {
   }
 
   echo!: EchoCave;
+  /** couper ou remettre le son (touche M, Select, le haut-parleur au toucher) */
+  toggleMute: () => void = () => undefined;
   observatory!: Observatory;
   obsNotes!: LoreNotes;
   private setLighthouseDoor: (k: number) => void = () => undefined;
@@ -1879,6 +1881,15 @@ export class Game {
       writeSave(this.save);
     };
     this.audio.setVolume(settings.volume);
+    this.audio.setMuted(!!settings.muted);
+    // M (clavier), Select (manette), le petit haut-parleur (au toucher) : couper ou remettre le son
+    const toggleMute = () => {
+      const on = !this.audio.muted;
+      this.audio.setMuted(on);
+      this.hud?.setMuted(on);
+      saveSettings({ muted: on });
+    };
+    this.toggleMute = toggleMute;
     this.audio.setMusicVolume(settings.music ?? 0.5);
     this.player.sensitivity = settings.sensitivity;
     this.applyQuality(settings.quality ?? 'haute');
@@ -1907,7 +1918,10 @@ export class Game {
       onVolume: (v) => {
         this.audio.setVolume(v);
         saveSettings({ volume: v });
+        // toucher au volume remet le son
+        if (this.audio.muted) toggleMute();
       },
+      onMute: () => toggleMute(),
       onSensitivity: (v) => {
         this.player.sensitivity = v;
         saveSettings({ sensitivity: v });
@@ -1938,6 +1952,7 @@ export class Game {
       onTeleport: (place) => this.teleportTo(place),
       onHelp: () => this.requestHelp(),
     }, settings, this.save.solved.length > 0, touch, this.cheatList(), PLACES.map((p) => ({ id: p.id, label: p.label })));
+    if (settings.muted) this.hud.setMuted(true, false);
     this.refreshJournal();
     if (touch) {
       touchInput = new TouchInput(this.opts.canvas, this.opts.ui, this.player);
@@ -1977,6 +1992,7 @@ export class Game {
       this.click(button === 2);
     };
     this.input.onHelp = () => this.requestHelp();
+    this.input.onMute = () => toggleMute();
     // manette : démarre sans verrouillage de la souris
     this.gamepad = new GamepadInput(this.player);
     this.gamepad.onAct = (reverse) => {
@@ -1984,6 +2000,7 @@ export class Game {
       this.click(reverse);
     };
     this.gamepad.onHelp = () => this.requestHelp();
+    this.gamepad.onMute = () => this.toggleMute();
     this.gamepad.onStart = () => {
       if (this.playing) {
         this.playing = false;

@@ -23,6 +23,8 @@ export interface HudCallbacks {
   onTeleport: (place: string) => void;
   /** le joueur demande de l'aide (lanterne touchée) */
   onHelp: () => void;
+  /** couper ou remettre le son */
+  onMute: () => void;
 }
 
 export type Cinematic = 'phare' | 'ile' | 'vraie' | 'bascule' | 'racines' | 'appel' | 'ecluse' | 'mobile' | 'barque';
@@ -38,6 +40,10 @@ export class Hud {
   private toast: HTMLElement;
   private toastTimer = 0;
   private pauseBtn: HTMLButtonElement;
+  private soundBtn: HTMLButtonElement;
+  private soundFlash: HTMLElement;
+  private soundFlashTimer = 0;
+  private muted = false;
   private touch: boolean;
 
   constructor(parent: HTMLElement, cb: HudCallbacks, settings: Settings, hasSave: boolean, touch: boolean, cheats: CheatList = [], places: { id: string; label: string }[] = []) {
@@ -81,6 +87,20 @@ export class Hud {
         <p class="note-meta"></p>
       </div>
       <button class="pause" data-action="pause" hidden aria-label="Pause">❚❚</button>
+      <button class="sound" hidden aria-label="Son (touche M)">
+        <svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true">
+          <path d="M5 12 H10 L17 6 V26 L10 20 H5 Z" class="spk"/>
+          <path d="M21 11 Q25 16 21 21 M24 8 Q30 16 24 24" class="waves"/>
+          <path d="M21 11 L29 21 M29 11 L21 21" class="cross"/>
+        </svg>
+      </button>
+      <div class="sound-flash" hidden aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="56" height="56">
+          <path d="M5 12 H10 L17 6 V26 L10 20 H5 Z" class="spk"/>
+          <path d="M21 11 Q25 16 21 21 M24 8 Q30 16 24 24" class="waves"/>
+          <path d="M21 11 L29 21 M29 11 L21 21" class="cross"/>
+        </svg>
+      </div>
       <div class="overlay" data-screen="title">
         <div class="panel">
           <h1>Lueur</h1>
@@ -144,7 +164,7 @@ export class Hud {
           </details>
           <p class="help">${touch
             ? 'Pouce gauche : marcher · Glisser à droite : regarder<br/>Toucher : agir · Appui long : agir en sens inverse'
-            : 'Souris : regarder · ZQSD / WASD / flèches : marcher · Maj : courir<br/>Clic gauche : agir · Clic droit : agir en sens inverse · H : aide · Échap : pause'}</p>
+            : 'Souris : regarder · ZQSD / WASD / flèches : marcher · Maj : courir<br/>Clic gauche : agir · Clic droit : agir en sens inverse · H : aide · M : couper le son · Échap : pause'}</p>
         </div>
       </div>`;
     this.title = this.root.querySelector('.overlay')!;
@@ -200,6 +220,9 @@ export class Hud {
     hints.addEventListener('change', () => cb.onHints(hints.checked));
     this.pauseBtn = this.root.querySelector<HTMLButtonElement>('[data-action="pause"]')!;
     this.pauseBtn.addEventListener('click', () => cb.onPause());
+    this.soundBtn = this.root.querySelector<HTMLButtonElement>('.sound')!;
+    this.soundBtn.addEventListener('click', () => cb.onMute());
+    this.soundFlash = this.root.querySelector<HTMLElement>('.sound-flash')!;
     this.touch = touch;
     vol.addEventListener('input', () => cb.onVolume(Number(vol.value)));
     sens.addEventListener('input', () => cb.onSensitivity(Number(sens.value)));
@@ -233,11 +256,30 @@ export class Hud {
     this.helpLamp.classList.toggle('offer', st === 'offer');
   }
 
+  /**
+   * Le son, sans un mot : un haut-parleur (barré s'il est coupé) passe un instant au milieu de
+   * l'écran ; coupé, un petit haut-parleur barré reste dans un coin. Au toucher, ce petit
+   * haut-parleur est toujours là, et on le touche pour couper ou remettre le son.
+   */
+  setMuted(on: boolean, flash = true): void {
+    this.muted = on;
+    for (const el of [this.soundBtn, this.soundFlash]) el.classList.toggle('muted', on);
+    this.soundBtn.hidden = !(this.touch ? this.title.hidden : on);
+    if (!flash) return;
+    this.soundFlash.hidden = false;
+    this.soundFlash.classList.remove('show');
+    void this.soundFlash.offsetWidth; // relancer l'animation
+    this.soundFlash.classList.add('show');
+    clearTimeout(this.soundFlashTimer);
+    this.soundFlashTimer = window.setTimeout(() => (this.soundFlash.hidden = true), 1300);
+  }
+
   showTitle(paused: boolean): void {
     this.title.hidden = false;
     this.crosshair.hidden = true;
     this.setMouseHint(null);
     this.pauseBtn.hidden = true;
+    this.soundBtn.hidden = true;
     const btn = this.root.querySelector<HTMLButtonElement>('[data-action="start"]')!;
     if (paused) btn.textContent = 'Reprendre';
   }
@@ -247,6 +289,7 @@ export class Hud {
     this.crosshair.hidden = false;
     this.mouseHintShown = null; // recalculée à la prochaine image
     this.pauseBtn.hidden = !this.touch;
+    this.soundBtn.hidden = !(this.touch || this.muted);
   }
 
   setCrosshairActive(active: boolean): void {

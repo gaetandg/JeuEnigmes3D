@@ -193,6 +193,43 @@ input[type='checkbox'] { width: 20px; height: 20px; accent-color: var(--accent);
   pointer-events: auto;
 }
 
+/* le son : un petit haut-parleur (barré s'il est coupé), et son passage au milieu de l'écran */
+.sound {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(30, 24, 20, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.sound .spk, .sound-flash .spk { fill: #f4efe3; }
+.sound .waves, .sound-flash .waves { fill: none; stroke: #f4efe3; stroke-width: 2.4; stroke-linecap: round; }
+.sound .cross, .sound-flash .cross { fill: none; stroke: #ff8a6a; stroke-width: 2.8; stroke-linecap: round; display: none; }
+.sound.muted .waves, .sound-flash.muted .waves { display: none; }
+.sound.muted .cross, .sound-flash.muted .cross { display: inline; }
+.sound-flash {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  transform: translate(-50%, -50%);
+  padding: 16px;
+  border-radius: 20px;
+  background: rgba(20, 16, 14, 0.5);
+  pointer-events: none;
+  opacity: 0;
+}
+.sound-flash.show { animation: sound-flash 1.3s ease-out; }
+@keyframes sound-flash { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.85); } 15%, 60% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sound-flash.show { animation: none; opacity: 1; } }
+
 /* mode test (triche) */
 .cheat-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .cheat-actions button { flex: 1 1 45%; }
