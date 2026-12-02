@@ -5,6 +5,10 @@ fini laisse place à 30 à 90 s d'ambiance seule (vent, mer, gouttes), puis revi
 tourne en boucle sans fin. Là où il n'y a pas (encore) de morceau, la musique générée du jeu
 prend le relais. Réglage dans le menu : **Musique jouée** (morceaux / générée / aucune).
 
+**État** : les 11 morceaux sont en place (`public/music/`, générés avec Google Flow Music, une
+version gardée par lieu), égalisés autour de −19 LUFS ; la musique reste sous l'ambiance (vent,
+mer, pas, sons des énigmes), qui joue toujours.
+
 ## 1. Générer les morceaux (Google Flow Music)
 
 Pour chaque lieu : coller le prompt, **instrumental**, durée **2 min 30 à 3 min**, générer 2 ou 3
