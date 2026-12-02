@@ -2,6 +2,14 @@ import type * as THREE from 'three';
 
 export type InteractResult = 'ok' | 'denied' | 'locked';
 
+/**
+ * Ce que font les deux boutons sur la pièce visée, montré discrètement dans un coin de l'écran :
+ * - colors : chaque bouton plie une moitié, éclairée de sa couleur (pliage à double sens) ;
+ * - sides  : clic gauche vers la gauche, clic droit vers la droite (tuyau à double sens) ;
+ * - any    : les deux boutons font la même chose (tuyau à sens unique).
+ */
+export type GestureHint = { kind: 'colors'; main: string; alt: string } | { kind: 'sides' } | { kind: 'any' };
+
 /** Ce que le jeu attend d'une énigme affichée (panneau ou énigme d'environnement). */
 export interface PuzzleView {
   readonly id: string;
@@ -36,6 +44,8 @@ export interface PuzzleView {
    * Sans cette méthode, l'aide montre l'énigme entière.
    */
   goalPoints?(): { pos: THREE.Vector3; r: number }[];
+  /** Les deux gestes possibles sur la pièce k (null : un seul geste, rien à montrer). */
+  gestureHint?(k: number): GestureHint | null;
   markSolved(): void;
   setDetail(visible: boolean): void;
   update(dt: number, time: number): void;

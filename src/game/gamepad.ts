@@ -11,6 +11,8 @@ export class GamepadInput {
   onStart: (() => void) | null = null;
   /** bouton Y : demander de l'aide */
   onHelp: (() => void) | null = null;
+  /** bouton Select (Back) : couper ou remettre le son */
+  onMute: (() => void) | null = null;
   active = false;
 
   constructor(private player: Player) {}
@@ -55,6 +57,7 @@ export class GamepadInput {
       if (rx || ry) this.player.lookRadians(-rx * 2.4 * dt, -ry * 1.8 * dt);
       if (edge(0)) this.onAct?.(false);
       if (edge(3)) this.onHelp?.();
+      if (edge(8)) this.onMute?.();
       if (edge(1) || edge(2)) this.onAct?.(true);
       this.active = true;
     }

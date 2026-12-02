@@ -291,3 +291,119 @@ test("le 100 % : une barque de papier attend sur la plage, on la pousse au large
   expect(await page.evaluate(() => window.__game.deep())).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('touche M : couper et remettre le son, sans passer par les réglages', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('keep')) localStorage.clear();
+  });
+  await page.goto('./?debug');
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
+  await page.locator('[data-action="start"]').click();
+  expect(await page.evaluate(() => window.__game.muted())).toBe(false);
+  await expect(page.locator('.sound')).toBeHidden();
+  // M : le son est coupé ; un haut-parleur barré passe au milieu, un petit reste dans un coin
+  await page.keyboard.press('KeyM');
+  expect(await page.evaluate(() => window.__game.muted())).toBe(true);
+  await expect(page.locator('.sound')).toBeVisible();
+  await expect(page.locator('.sound')).toHaveClass(/muted/);
+  // (le haut-parleur du milieu ne passe qu'un instant : on vérifie qu'il montre bien « coupé »)
+  await expect(page.locator('.sound-flash')).toHaveClass(/muted/);
+  await page.screenshot({ path: 'test-results/son-coupe.png' });
+  // gardé après rechargement
+  await page.evaluate(() => sessionStorage.setItem('keep', '1'));
+  await page.reload();
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
+  expect(await page.evaluate(() => window.__game.muted())).toBe(true);
+  // M de nouveau : le son revient, le petit haut-parleur s'en va
+  await page.locator('[data-action="start"]').click();
+  await page.keyboard.press('KeyM');
+  expect(await page.evaluate(() => window.__game.muted())).toBe(false);
+  await expect(page.locator('.sound')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test("les deux gestes, discrets dans un coin : pliage à double sens, tuyaux à double et à sens unique", async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('keep')) localStorage.clear();
+  });
+  await page.goto('./?debug');
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
+  await page.locator('[data-action="start"]').click();
+  const hint = page.locator('.gesture-hint');
+  // viser une pièce, jusqu'à ce que le jeu la survole
+  const aim = (id: string, k: number) =>
+    page.waitForFunction(([id, k]) => {
+      window.__game.aim(id as string, k as number);
+      const h = window.__game.hovered();
+      return h?.id === id && h.k === k;
+    }, [id, k] as const, { timeout: 20_000 });
+  // p6 : la ligne du milieu plie dans les deux sens ; rien sur la feuille, deux gestes dans le coin
+  await page.evaluate(() => {
+    sessionStorage.setItem('keep', '1');
+    window.__game.cheat('before', 'p6');
+  });
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
+  if (await page.locator('[data-action="start"]').isVisible()) await page.locator('[data-action="start"]').click();
+  await page.evaluate(() => window.__game.view('p6'));
+  await aim('p6', 2);
+  await expect(hint).toBeVisible();
+  await expect(hint.locator('.g-chip')).toHaveCount(2);
+  await expect(hint.locator('.g-swatch')).toHaveCount(2);
+  const box = (await hint.boundingBox())!;
+  const vp = page.viewportSize()!;
+  // petit, dans le coin en bas à droite
+  expect(box.x).toBeGreaterThan(vp.width * 0.8);
+  expect(box.y).toBeGreaterThan(vp.height * 0.8);
+  expect(box.width * box.height).toBeLessThan(vp.width * vp.height * 0.01);
+  // l'aide désigne le clic droit : son geste s'allume dans le coin
+  await page.evaluate(() => window.__game.hint('p6'));
+  await expect(hint.locator('.g-chip.on')).toHaveCount(1);
+  await expect(hint.locator('.g-chip').nth(1)).toHaveClass(/on/);
+  await page.screenshot({ path: 'test-results/geste-coin-pliage.png' });
+  // en visant une ligne qui ne plie que d'un côté, plus rien
+  await aim('p6', 1).catch(() => undefined);
+  if ((await page.evaluate(() => window.__game.hovered()))?.k === 1) await expect(hint).toBeHidden();
+  // la Bulle, v6 : le tuyau 0-1 à double sens (une flèche de chaque côté), 0>3 à sens unique (une seule souris)
+  await page.evaluate(() => window.__game.cheat('before', 'v6'));
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
+  if (await page.locator('[data-action="start"]').isVisible()) await page.locator('[data-action="start"]').click();
+  await page.evaluate(() => window.__game.view('v6'));
+  await aim('v6', 0);
+  await expect(hint.locator('.g-chip')).toHaveCount(2);
+  await expect(hint).toHaveAttribute('aria-label', /gauche.*droite/);
+  await page.screenshot({ path: 'test-results/geste-coin-tuyau.png' });
+  await aim('v6', 3);
+  await expect(hint.locator('.g-chip')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('tout à la souris : la molette enfoncée fait courir tout droit, relâchée on s’arrête', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => localStorage.clear());
+  await page.goto('./?debug');
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
+  await page.locator('[data-action="start"]').click();
+  // sur la plage du départ, face au chemin
+  await page.evaluate(() => {
+    window.__game.teleport(0, 89.5, 0);
+    window.__game.pretendLocked();
+  });
+  const canvas = page.locator('canvas').first();
+  const p0 = await page.evaluate(() => window.__game.player());
+  await canvas.dispatchEvent('mousedown', { button: 1 });
+  expect(await page.evaluate(() => window.__game.moveState())).toEqual({ forward: 1, right: 0, run: true });
+  // droit devant (vers -z), en courant
+  await page.waitForFunction((z0) => window.__game.player().z < z0 - 2, p0.z, { timeout: 20_000 });
+  // relâchée : on s'arrête
+  await page.evaluate(() => document.dispatchEvent(new MouseEvent('mouseup', { button: 1 })));
+  expect(await page.evaluate(() => window.__game.moveState())).toEqual({ forward: 0, right: 0, run: false });
+  expect(errors).toEqual([]);
+});

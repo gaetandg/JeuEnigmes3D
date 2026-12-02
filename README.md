@@ -35,21 +35,23 @@ est résolu et ce qui reste à faire (sans un mot : des lanternes, et un anneau 
 | Regarder | souris |
 | Se déplacer | ZQSD / WASD / flèches |
 | Courir | Maj |
+| Courir tout droit (tout à la souris) | maintenir la molette enfoncée |
 | Interagir | clic gauche (clic droit : sens inverse) |
+| Aide | H |
+| Couper / remettre le son | M |
 | Pause | Échap |
 
 Sur **téléphone / tablette** : pouce gauche = joystick (pousser loin pour courir),
 glisser à droite = regarder, toucher = agir, appui long = agir en sens inverse,
-bouton ❚❚ = pause. La qualité graphique passe en « basse » automatiquement.
+bouton ❚❚ = pause, petit haut-parleur en haut à gauche = couper / remettre le son. La qualité graphique passe en « basse » automatiquement.
 
 **Réglages** : volume, musique (générée, une tonalité par zone), sensibilité, qualité graphique (haute / moyenne / basse),
 symboles des couleurs pour les personnes daltoniennes (▲ rouge, ■ vert, ● bleu, ✚ jaune ; sur les panneaux de lumière et sur les billes et leurs creux),
 aide à la demande (après un moment devant une énigme, une lanterne apparaît ; touche H, bouton Y ou
-toucher la lanterne : d'abord où regarder, puis la pièce à changer, puis la souris dessinée montre le
-bon bouton),
+toucher la lanterne : la pièce à toucher, puis le bon bouton, puis pas à pas),
 guide lumineux (colonnes au-dessus des énigmes en attente), champ de vision, inversion de l'axe
 vertical, balancement de la marche. **Manette** : stick gauche marcher, stick droit regarder,
-A agir, B ou X sens inverse, Start pause.
+A agir, B ou X sens inverse, Y aide, Select couper le son, Start pause.
 
 ## Le récit
 
