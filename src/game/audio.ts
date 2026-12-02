@@ -49,7 +49,7 @@ export class Audio {
     }
     const ctx = this.ctx;
     this.master = ctx.createGain();
-    this.master.gain.value = this.volume;
+    this.master.gain.value = this.muted ? 0 : this.volume;
     this.master.connect(ctx.destination);
     this.reverb = ctx.createConvolver();
     this.reverb.buffer = this.impulse(2.8);
@@ -216,7 +216,14 @@ export class Audio {
 
   setVolume(v: number): void {
     this.volume = v;
-    if (this.master) this.master.gain.value = v;
+    if (this.master) this.master.gain.value = this.muted ? 0 : v;
+  }
+
+  /** Son coupé (touche M) : le volume réglé est gardé pour quand on le remet. */
+  muted = false;
+  setMuted(on: boolean): void {
+    this.muted = on;
+    if (this.master && this.ctx) this.master.gain.setTargetAtTime(on ? 0 : this.volume, this.ctx.currentTime, 0.05);
   }
 
   /** Proximité de la mer (0..1) : module le bruit des vagues. */

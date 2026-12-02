@@ -32,6 +32,7 @@ export type Api = {
   cheat: (action: 'goto' | 'before' | 'upto' | 'all' | 'every', id: string) => void;
   boat: () => { waiting: boolean; hovered: boolean; depart: boolean; departed: boolean; everything: boolean };
   aimBoat: () => void;
+  muted: () => boolean;
   echo: () => { total: number; modules: { kind: string; tier: number; id: string | null; powered: boolean; solved: boolean; count: number; gen: number }[] };
   echoTier: (kind: string, tier: 0 | 1 | 2) => void;
   echoConsole: (kind: string) => { x: number; z: number };

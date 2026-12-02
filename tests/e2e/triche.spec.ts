@@ -291,3 +291,36 @@ test("le 100 % : une barque de papier attend sur la plage, on la pousse au large
   expect(await page.evaluate(() => window.__game.deep())).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('touche M : couper et remettre le son, sans passer par les réglages', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('keep')) localStorage.clear();
+  });
+  await page.goto('./?debug');
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
+  await page.locator('[data-action="start"]').click();
+  expect(await page.evaluate(() => window.__game.muted())).toBe(false);
+  await expect(page.locator('.sound')).toBeHidden();
+  // M : le son est coupé ; un haut-parleur barré passe au milieu, un petit reste dans un coin
+  await page.keyboard.press('KeyM');
+  expect(await page.evaluate(() => window.__game.muted())).toBe(true);
+  await expect(page.locator('.sound')).toBeVisible();
+  await expect(page.locator('.sound')).toHaveClass(/muted/);
+  // (le haut-parleur du milieu ne passe qu'un instant : on vérifie qu'il montre bien « coupé »)
+  await expect(page.locator('.sound-flash')).toHaveClass(/muted/);
+  await page.screenshot({ path: 'test-results/son-coupe.png' });
+  // gardé après rechargement
+  await page.evaluate(() => sessionStorage.setItem('keep', '1'));
+  await page.reload();
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
+  expect(await page.evaluate(() => window.__game.muted())).toBe(true);
+  // M de nouveau : le son revient, le petit haut-parleur s'en va
+  await page.locator('[data-action="start"]').click();
+  await page.keyboard.press('KeyM');
+  expect(await page.evaluate(() => window.__game.muted())).toBe(false);
+  await expect(page.locator('.sound')).toBeHidden();
+  expect(errors).toEqual([]);
+});

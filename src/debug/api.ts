@@ -108,6 +108,8 @@ export function exposeDebugApi(game: Game): void {
     aimEcho: (kind: EchoLang, tier: number) => game.aimAtEchoButton(kind, tier),
     /** le bouton de taille visé (null : aucun) */
     hoveredEcho: () => (game.hoveredEcho ? { kind: game.hoveredEcho.userData.echo as string, tier: game.hoveredEcho.userData.tier as number } : null),
+    /** le son est-il coupé (touche M) ? */
+    muted: () => game.audio.muted,
     /** la barque du 100 % : là, visée, en route, partie */
     boat: () => ({ waiting: game.boat.waiting, hovered: game.hoveredBoat, depart: !!game.depart, departed: !!game.save.departed, everything: game.everything }),
     aimBoat: () => game.aimAtBoat(),
