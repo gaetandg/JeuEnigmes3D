@@ -481,3 +481,19 @@ test('musique : un morceau par lieu, fondu, silence entre deux passages, repli s
   await until((m) => m.track === null && !m.generated, 'pas de musique');
   expect(errors).toEqual([]);
 });
+
+test('les vrais morceaux : au départ, celui du jardin se joue (et se charge sans erreur)', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const failed: string[] = [];
+  page.on('requestfailed', (r) => failed.push(r.url()));
+  await page.addInitScript(() => localStorage.clear());
+  await page.goto('./?debug');
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
+  await page.locator('[data-action="start"]').click();
+  await expect.poll(async () => (await page.evaluate(() => window.__game.music())).track, { timeout: 30_000 }).toBe('jardin');
+  expect((await page.evaluate(() => window.__game.music())).generated).toBe(false);
+  expect(failed.filter((u) => u.includes('/music/'))).toEqual([]);
+  expect(errors).toEqual([]);
+});

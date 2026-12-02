@@ -27,7 +27,19 @@ export const MUSIC_PLACES: MusicPlace[] = ['titre', 'jardin', 'atelier', 'cloitr
  * Les morceaux présents dans public/music/ (nom de fichier par lieu). Un lieu absent d'ici joue
  * la musique générée.
  */
-export const MUSIC_FILES: Partial<Record<MusicPlace, string>> = {};
+export const MUSIC_FILES: Partial<Record<MusicPlace, string>> = {
+  titre: 'titre.mp3',
+  jardin: 'jardin.mp3',
+  atelier: 'atelier.mp3',
+  cloitre: 'cloitre.mp3',
+  phare: 'phare.mp3',
+  ciel: 'ciel.mp3',
+  racines: 'racines.mp3',
+  bulle: 'bulle.mp3',
+  observatoire: 'observatoire.mp3',
+  echos: 'echos.mp3',
+  fin: 'fin.mp3',
+};
 
 /** Réglage : les morceaux (repli sur la musique générée), la musique générée seule, ou rien. */
 export type MusicMode = 'morceaux' | 'generee' | 'aucune';
@@ -148,7 +160,8 @@ export class TrackPlayer {
   }
 
   private level(): number {
-    return this.volume * 0.9 * this.duck;
+    // sous l'ambiance (vent, mer, pas, sons des énigmes) : la musique accompagne, elle ne couvre pas
+    return this.volume * 0.75 * this.duck;
   }
 
   private applyLevel(): void {
