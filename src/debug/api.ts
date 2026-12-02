@@ -104,6 +104,8 @@ export function exposeDebugApi(game: Game): void {
     echoTier: (kind: EchoLang, tier: 0 | 1 | 2) => game.echo.setTier(kind, tier),
     /** où sont les pierres de taille d'une alcôve (petite, moyenne, grande) */
     echoStones: (kind: EchoLang) => echoStones(ECHO_MODULES.find((m) => m.kind === kind)!),
+    /** le son est-il coupé (touche M) ? */
+    muted: () => game.audio.muted,
     /** la barque du 100 % : là, visée, en route, partie */
     boat: () => ({ waiting: game.boat.waiting, hovered: game.hoveredBoat, depart: !!game.depart, departed: !!game.save.departed, everything: game.everything }),
     aimBoat: () => game.aimAtBoat(),

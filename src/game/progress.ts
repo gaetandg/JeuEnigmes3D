@@ -20,6 +20,8 @@ export interface Settings {
   bob?: boolean;
   /** colonnes de lumière au-dessus des énigmes en attente */
   guides?: boolean;
+  /** son coupé (touche M) */
+  muted?: boolean;
 }
 
 export interface SaveData {
