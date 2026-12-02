@@ -321,6 +321,16 @@ test('touche M : couper et remettre le son, sans passer par les réglages', asyn
   await page.locator('[data-action="start"]').click();
   await page.keyboard.press('KeyM');
   expect(await page.evaluate(() => window.__game.muted())).toBe(false);
+  // sur un clavier AZERTY : la touche M (à la place du point-virgule QWERTY) coupe le son,
+  // la virgule (à la place du M QWERTY) non
+  const azerty = (key: string, code: string) =>
+    page.evaluate(([key, code]) => window.dispatchEvent(new KeyboardEvent('keydown', { key, code })), [key, code] as const);
+  await azerty(',', 'KeyM');
+  expect(await page.evaluate(() => window.__game.muted())).toBe(false);
+  await azerty('m', 'Semicolon');
+  expect(await page.evaluate(() => window.__game.muted())).toBe(true);
+  await azerty('m', 'Semicolon');
+  expect(await page.evaluate(() => window.__game.muted())).toBe(false);
   await expect(page.locator('.sound')).toBeHidden();
   expect(errors).toEqual([]);
 });
