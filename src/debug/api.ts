@@ -66,6 +66,8 @@ export function exposeDebugApi(game: Game): void {
     help: (id: string, addStuck = 0) => game.debugHelp(id, addStuck),
     /** l'aide affichée : pièce désignée et sens du geste (clic droit si reverse) */
     hintMove: (id: string) => game.panels.get(id)?.activeHint() ?? null,
+    /** l'aide montre-t-elle le geste en fantôme (pli qui se rabat, pierre qui va à son crochet) ? */
+    helpGhost: (id: string) => (game.panels.get(id) as unknown as { ghostShown?: () => boolean } | undefined)?.ghostShown?.() ?? null,
     /** pochoir raté : nombre de cases marquées en rouge */
     lightErrors: (id: string) => {
       const p = game.panels.get(id) as unknown as { lightErrorCount?: number } | undefined;

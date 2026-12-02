@@ -161,6 +161,9 @@ test('p6, leçon du clic droit : seule la moitié droite se replie sans montrer 
   }, [...ZONE1, 'p1', 'p2', 'p3', 'p4', 'p5']);
   expect(await page.evaluate(() => window.__game.hint('p6'))).toBe(2);
   expect(await page.evaluate(() => window.__game.hintMove('p6'))).toEqual({ k: 2, reverse: true });
+  // l'aide montre le pli lui-même : la moitié qui se rabat, en fantôme
+  await page.evaluate(() => window.__game.advance(0.5));
+  expect(await page.evaluate(() => window.__game.helpGhost('p6'))).toBe(true);
   expect(await page.evaluate(() => window.__game.interact('p6', 2))).toBe('ok');
   await page.evaluate(() => window.__game.advance(3));
   expect(await page.evaluate(() => window.__game.state('p6'))).toEqual([]);
@@ -916,6 +919,14 @@ test("l'Observatoire : la porte du phare s'ouvre après la Bulle, les mobiles se
     window.__game.view('m1');
     window.__game.advance(0.3);
   });
+  // l'aide montre le geste : une pierre fantôme va du panier à son crochet
+  expect(await page.evaluate(() => window.__game.helpGhost('m1'))).toBe(false);
+  await page.evaluate(() => {
+    window.__game.hint('m1');
+    window.__game.advance(0.6);
+  });
+  expect(await page.evaluate(() => window.__game.helpGhost('m1'))).toBe(true);
+  await page.screenshot({ path: 'test-results/aide-mobile-fantome.png' });
   expect(await page.evaluate(() => window.__game.interact('m1', 1))).toBe('ok'); // prendre la pierre de 2
   expect(await page.evaluate(() => window.__game.interact('m1', 1, true))).toBe('ok'); // la reposer
   expect(await page.evaluate(() => window.__game.interact('m1', 2 + 1))).toBe('denied'); // le crochet est vide, on ne tient rien

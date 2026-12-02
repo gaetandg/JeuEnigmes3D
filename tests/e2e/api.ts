@@ -30,6 +30,7 @@ export type Api = {
   startBascule: () => void;
   deep: () => boolean;
   pretendLocked: () => void;
+  helpGhost: (id: string) => boolean | null;
   moveState: () => { forward: number; right: number; run: boolean };
   cheat: (action: 'goto' | 'before' | 'upto' | 'all' | 'every', id: string) => void;
   boat: () => { waiting: boolean; hovered: boolean; depart: boolean; departed: boolean; everything: boolean };
