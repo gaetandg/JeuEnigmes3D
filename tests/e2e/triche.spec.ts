@@ -417,3 +417,25 @@ test('tout à la souris : la molette enfoncée fait courir tout droit, relâché
   expect(await page.evaluate(() => window.__game.moveState())).toEqual({ forward: 0, right: 0, run: false });
   expect(errors).toEqual([]);
 });
+
+test('menu triche : les solutions de toutes les énigmes, en texte, l’énigme choisie surlignée', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => localStorage.clear());
+  await page.goto('./?debug');
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
+  await page.locator('details.cheat > summary').click();
+  await page.locator('[data-cheat="target"]').selectOption('p6');
+  await page.locator('details.solutions > summary').click();
+  const list = page.locator('.sol-list');
+  await expect(list.locator('.sol-item')).toHaveCount(95, { timeout: 15_000 });
+  await expect(list.locator('h4')).toHaveCount(9);
+  await expect(list.locator('.sol-item[data-id="p6"]')).toContainText('rabattre la droite sur la gauche (clic droit)');
+  await expect(list.locator('.sol-item.current')).toHaveAttribute('data-id', 'p6');
+  await page.locator('[data-cheat="target"]').selectOption('m1');
+  await expect(list.locator('.sol-item.current')).toHaveAttribute('data-id', 'm1');
+  await expect(list.locator('.sol-item.current')).toContainText('barre du haut');
+  await page.screenshot({ path: 'test-results/triche-solutions.png' });
+  expect(errors).toEqual([]);
+});
