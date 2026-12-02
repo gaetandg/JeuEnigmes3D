@@ -98,6 +98,18 @@ export class Player {
   }
 }
 
+/**
+ * Une touche-lettre (H, M) : la lettre imprimée sur la touche, pas sa place (sur un clavier AZERTY,
+ * le M est là où le QWERTY a le point-virgule). Pour un clavier sans lettres latines, sa place.
+ * (Se déplacer, lui, se fait par la place des touches : ZQSD comme WASD.)
+ */
+export function isLetter(e: Pick<KeyboardEvent, 'key' | 'code'>, letter: string): boolean {
+  if (/^[a-z]$/i.test(e.key)) return e.key.toLowerCase() === letter;
+  // un chiffre ou un signe (la virgule de l'AZERTY, à la place du M QWERTY) : une autre touche
+  if (/^[\x20-\x7e]$/.test(e.key)) return false;
+  return e.code === `Key${letter.toUpperCase()}`;
+}
+
 /** Entrées clavier + souris (verrouillage du pointeur). */
 export class DesktopInput {
   private keys = new Set<string>();
@@ -111,10 +123,10 @@ export class DesktopInput {
 
   constructor(private canvas: HTMLCanvasElement, private player: Player) {
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyH' && !e.repeat && this.locked) this.onHelp?.();
+      if (isLetter(e, 'h') && !e.repeat && this.locked) this.onHelp?.();
       // M : le son (sauf quand on tape dans un champ du menu)
       const typing = e.target instanceof HTMLInputElement && e.target.type !== 'range' && e.target.type !== 'checkbox';
-      if (e.code === 'KeyM' && !e.repeat && !typing) this.onMute?.();
+      if (isLetter(e, 'm') && !e.repeat && !typing) this.onMute?.();
       this.keys.add(e.code);
       this.sync();
     });
