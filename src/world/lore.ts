@@ -10,7 +10,7 @@
 export interface LoreNote {
   id: string;
   /** zone où on le trouve (pour le carnet) */
-  zone: 'plage' | 'jardin' | 'atelier' | 'cloître' | 'phare' | 'secret' | 'ciel' | 'racines' | 'bulle' | 'observatoire' | 'givre';
+  zone: 'plage' | 'jardin' | 'atelier' | 'cloître' | 'phare' | 'secret' | 'ciel' | 'racines' | 'bulle' | 'observatoire' | 'givre' | 'atlas';
   x: number;
   z: number;
   text: string;
@@ -130,6 +130,19 @@ export const NOTES: LoreNote[] = [
     id: 'chant', zone: 'givre', x: 40, z: -670,
     text: "Sous la glace, quelque chose chante quand l'or trouve sa place. Je ne l'ai entendu qu'une fois. Si tu l'entends, pense à moi : j'étais là, de l'autre côté.",
   },
+  // l'Atlas des étoiles, l'île de nuit, au bout de la lunette
+  {
+    id: 'trait', zone: 'atlas', x: -265, z: -530,
+    text: "Je relevais le ciel ici, d'un seul trait, sans lever la main : c'est la seule règle que les étoiles m'ont apprise. Chaque fil une fois. Le reste, c'est de savoir d'où partir.",
+  },
+  {
+    id: 'cometes', zone: 'atlas', x: -281.65, z: -547.5,
+    text: "Les comètes ne reviennent pas sur leurs pas. Et certaines étoiles attendent leur tour : une lune, puis deux, puis trois. Comme nous, au fond.",
+  },
+  {
+    id: 'carte', zone: 'atlas', x: -260, z: -585,
+    text: "Toutes ces cartes, je les ai tracées pour toi, pour que tu retrouves le chemin de nuit. Le ciel au-dessus de l'île les garde. Quand la dernière sera tracée, il n'y aura plus de nuit noire.",
+  },
   {
     id: 'remonter', zone: 'racines', x: -341, z: -1,
     text: "Quand tout sera relié, le phare remontera. Il ne t'attendra plus : c'est toi qu'il éclairera, où que tu ailles.",
@@ -142,6 +155,8 @@ export const ENDING = {
   mobile: "Tout tient : le phare, le ciel, les racines et la mer, chacun à sa juste distance. Rien ne pèse plus sur rien. Tu peux redescendre : la lumière tournera, et quelqu'un, en bas, la verra.",
   /** le Grand Lac : le bloc d'or sur la rune, le lac chante */
   givre: 'Le bloc d\'or a trouvé sa place : sous la glace, une lueur passe d\'une rive à l\'autre, et le lac se met à chanter. Même ici, si loin, la lumière du phare arrive.',
+  /** le Grand Atlas : toutes les constellations se relient */
+  atlas: "Le dernier fil est tracé : au-dessus de l'île, toutes les cartes s'allument et se rejoignent en une seule. C'est le ciel tel que je le voyais depuis la galerie, quand tu étais en mer. Tu sauras toujours rentrer.",
   answer: 'Au large, une lumière a répondu.',
   full: 'Toutes les couleurs sont revenues. Sur la mer, des dizaines de lanternes rentrent vers l\'île.',
   /** le 100 % : la barque de papier part au large, et quelqu'un, très loin, répond */

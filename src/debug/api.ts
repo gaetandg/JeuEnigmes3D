@@ -121,9 +121,11 @@ export function exposeDebugApi(game: Game): void {
     balloon: () => ({ visible: game.balloon.group.visible, at: game.balloonAt, flying: !!game.flight, hovered: game.hoveredBalloon, givre: !!game.save.givre, y: game.balloon.group.position.y }),
     startFlight: () => game.startFlight(),
     /** la lunette : y regarder, en sortir, savoir si l'on y est */
-    startScope: () => game.startScope(),
+    startScope: (from: 'phare' | 'atlas' = 'phare') => game.startScope(from),
     endScope: () => game.endScope(),
     scope: () => !!game.scope,
+    /** l'Atlas : visité, en voyage par la lunette, nuit, tracé du Grand Atlas, constellations */
+    atlas: () => game.atlasInfo(),
     aimBalloon: () => game.aimAtBalloon(),
     /** la musique : réglage, lieu, morceau entendu, silence entre deux passages, musique générée */
     music: () => game.audio.musicState(),

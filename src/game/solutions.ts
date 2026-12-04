@@ -24,6 +24,9 @@ import { ZONE8, ZONE8_GRAND } from '../puzzles/zone8.ts';
 import { ZONE9, ZONE9_GRAND } from '../puzzles/zone9.ts';
 import { parseSlide, slide as slideMove, solveSlide } from '../core/slide/index.ts';
 import type { SlidePuzzleDef } from '../core/slide/index.ts';
+import { ZONE10, ZONE10_GRAND } from '../puzzles/zone10.ts';
+import { parseAtlas, solveAtlas } from '../core/atlas/index.ts';
+import type { AtlasPuzzleDef } from '../core/atlas/index.ts';
 import { SECRET_FOLD, SECRET_LIGHT, SECRET_ROOTS, SECRET_SHADOW, SECRET_TILT } from '../puzzles/secrets.ts';
 
 /**
@@ -197,6 +200,25 @@ export function slideSteps(def: SlidePuzzleDef): string[] {
   });
 }
 
+/**
+ * Un tracé d'étoiles : l'étoile de départ par sa place sur la carte, puis, à chaque pas, la
+ * direction du fil à suivre (une flèche, ↑ = vers le haut de la carte) et l'étoile où il mène.
+ */
+export function atlasSteps(def: AtlasPuzzleDef): string[] {
+  const p = parseAtlas(def);
+  const path = solveAtlas(p, 1).path;
+  if (!path) return ['(aucune solution trouvée)'];
+  const place = (i: number) => `L${p.stars[i]!.y + 1}·C${p.stars[i]!.x + 1}`;
+  const ARROWS = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
+  return path.map((i, k) => {
+    if (k === 0) return `départ ${place(i)}`;
+    const a = p.stars[path[k - 1]!]!;
+    const b = p.stars[i]!;
+    const sector = Math.round(Math.atan2(b.y - a.y, b.x - a.x) / (Math.PI / 4));
+    return `${ARROWS[(sector + 8) % 8]} ${place(i)}`;
+  });
+}
+
 const GRID = 'L = ligne (1 = au fond), C = colonne (1 = à gauche), vu de là où l\'on se tient.';
 
 /** Toutes les solutions, zone par zone (quelques secondes de calcul : à demander au besoin). */
@@ -250,6 +272,11 @@ export function allSolutions(): SolutionGroup[] {
       group: 'Zone 9 · Lac de Givre',
       legend: `${GRID} Dans l'ordre : la pierre (la dorée, ou une autre désignée par sa case à ce moment-là) et sa flèche (↑ vers le fond, ↓ vers soi). Grand Lac : vu du ponton (↑ = vers le nord), on pousse le bloc dans le sens de la flèche en se tenant du côté opposé.`,
       items: [...ZONE9.map((d) => item(d.id, d.id, slideSteps(d))), item(ZONE9_GRAND.id, 'Grand Lac', slideSteps(ZONE9_GRAND))],
+    },
+    {
+      group: 'Zone 10 · Atlas des étoiles',
+      legend: "On touche l'étoile de départ, puis, à chaque pas, on suit le fil dans le sens de la flèche (↑ = vers le haut de la carte) jusqu'à l'étoile indiquée. L = rangée (1 = en haut), C = colonne (1 = à gauche), sur la grille régulière où sont posées les étoiles. Grand Atlas : vu de son plan, face au nord (↑ = nord) ; on touche la première pierre, puis on marche de pierre en pierre.",
+      items: [...ZONE10.map((d) => item(d.id, d.id, atlasSteps(d))), item(ZONE10_GRAND.id, 'Grand Atlas', atlasSteps(ZONE10_GRAND))],
     },
     {
       group: 'Éclats (secrets)',

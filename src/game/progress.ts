@@ -46,6 +46,8 @@ export interface SaveData {
   observatory?: boolean;
   /** a-t-on déjà volé jusqu'au Lac de Givre ? */
   givre?: boolean;
+  /** est-on déjà passé par la lunette jusqu'à l'Atlas des étoiles ? */
+  atlas?: boolean;
   /** les fins vécues (leurs mots sont dans le carnet) */
   stories?: string[];
   /** la Grotte des Échos : énigmes résolues par langage, taille choisie par alcôve */
@@ -72,7 +74,7 @@ export function loadSave(): SaveData {
         return out;
       };
       const echo = d?.echo && typeof d.echo === 'object' ? { counts: nums(d.echo.counts), tiers: nums(d.echo.tiers), visited: d.echo.visited === true } : undefined;
-      return { solved, states, player, settings, playTime, notes, sky: d?.sky === true, deep: d?.deep === true, bubble: d?.bubble === true, departed: d?.departed === true, observatory: d?.observatory === true, givre: d?.givre === true, stories: Array.isArray(d?.stories) ? d.stories.filter((x: unknown) => typeof x === 'string') : undefined, echo };
+      return { solved, states, player, settings, playTime, notes, sky: d?.sky === true, deep: d?.deep === true, bubble: d?.bubble === true, departed: d?.departed === true, observatory: d?.observatory === true, givre: d?.givre === true, atlas: d?.atlas === true, stories: Array.isArray(d?.stories) ? d.stories.filter((x: unknown) => typeof x === 'string') : undefined, echo };
     }
   } catch {
     /* stockage indisponible */

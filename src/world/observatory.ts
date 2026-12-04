@@ -23,7 +23,7 @@ function strut(a: THREE.Vector3, b: THREE.Vector3, r: number, mat: THREE.Materia
  * cerclé de bagues, un pare-soleil, l'objectif qui luit, un oculaire et une petite lunette
  * chercheuse ; pointée vers le ciel, à travers le dôme.
  */
-function buildTelescope(brass: THREE.MeshStandardMaterial): THREE.Group {
+export function buildTelescope(brass: THREE.MeshStandardMaterial): THREE.Group {
   const t = new THREE.Group();
   const wood = new THREE.MeshStandardMaterial({ color: '#5a4030', roughness: 0.7 });
   const dark = new THREE.MeshStandardMaterial({ color: '#2a2420', roughness: 0.5, metalness: 0.4 });

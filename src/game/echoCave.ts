@@ -11,6 +11,8 @@ import { parseMobile } from '../core/mobile/index.ts';
 import { MobileView } from '../render/mobileView.ts';
 import { parseSlide } from '../core/slide/index.ts';
 import { SlideView } from '../render/slideView.ts';
+import { parseAtlas } from '../core/atlas/index.ts';
+import { AtlasView } from '../render/atlasView.ts';
 import { LightPanel } from '../render/panelView.ts';
 import { FoldView } from '../render/foldView.ts';
 import { ShadowView } from '../render/shadowView.ts';
@@ -187,6 +189,8 @@ export class EchoCave {
           return new MobileView(parseMobile(e.def), { ...at, unit: 0.2, top: 2.15, drop: 0.55, kind: 'station' });
         case 'glisse':
           return new SlideView(parseSlide(e.def), { ...at, cell: 0.28 });
+        case 'atlas':
+          return new AtlasView(parseAtlas(e.def), { ...at, cell: 0.28 });
       }
     } catch {
       return null;

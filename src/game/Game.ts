@@ -34,7 +34,7 @@ import { ZONE4_FOLD, ZONE4_LIGHT } from '../puzzles/zone4.ts';
 import { buildTerrain, heightAt, onGallery, setWalkBlocker, surfaceAt } from '../world/terrain.ts';
 import { buildGates, buildLighthouse, buildPlaza, buildVegetation, buildWalls } from '../world/props.ts';
 import type { GateView } from '../world/props.ts';
-import { HORIZON, SUN_GLOW, buildLights, buildSky, buildWater } from '../render/environment.ts';
+import { HORIZON, SUN_GLOW, ZENITH, buildLights, buildSky, buildWater } from '../render/environment.ts';
 import { applyDaylight, buildStars } from '../render/daylight.ts';
 import { Sparks } from '../render/sparks.ts';
 import { GuideBeams } from '../render/guides.ts';
@@ -48,7 +48,7 @@ import { WorldLightPuzzle } from '../render/worldPuzzle.ts';
 import type { PuzzleView } from '../render/puzzleView.ts';
 import { Cables } from '../render/cables.ts';
 import { Colliders, type CircleCollider } from './colliders.ts';
-import { DesktopInput, Player } from './player.ts';
+import { DesktopInput, EYE, Player } from './player.ts';
 import { TouchInput } from './touch.ts';
 import { Audio } from './audio.ts';
 import type { Zone } from './audio.ts';
@@ -79,6 +79,12 @@ import { ZONE9, ZONE9_GRAND } from '../puzzles/zone9.ts';
 import { galleryY } from '../world/terrain.ts';
 import type { Observatory } from '../world/observatory.ts';
 import type { MapTable } from '../world/mapTable.ts';
+import { ATLAS, ATLAS_ARRIVAL, ATLAS_CELL, ATLAS_PLAN, ATLAS_SCOPE, GRAND_ATLAS, STAR_PANELS } from '../world/layout.ts';
+import { buildAtlas } from '../world/atlas.ts';
+import type { AtlasIsland } from '../world/atlas.ts';
+import { AtlasView } from '../render/atlasView.ts';
+import { parseAtlas } from '../core/atlas/index.ts';
+import { ZONE10, ZONE10_GRAND } from '../puzzles/zone10.ts';
 
 const REACH = 5;
 /** la carte d'ombre est refaite au moins une image sur trois */
@@ -93,7 +99,7 @@ const HELP_OFFER = 150;
 const HELP_COOLDOWN = 1.5;
 
 /** Qui alimente quoi : panneaux + énigmes d'environnement. */
-const POWER: { id: string; requires: Req[] }[] = [...PANELS, TOWERS, ...FOLD_PANELS, GRAND_PLI, ...SHADOW_PANELS, CADRAN, ...FINAL_PANELS, ...SKY_PANELS, GRAND_PLATEAU, ...ROOT_PANELS, RACINE_MERE, ...VASE_PANELS, GRANDE_ECLUSE, ...MOBILE_PANELS, GRAND_MOBILE, ...FROST_PANELS, GRAND_LAC];
+const POWER: { id: string; requires: Req[] }[] = [...PANELS, TOWERS, ...FOLD_PANELS, GRAND_PLI, ...SHADOW_PANELS, CADRAN, ...FINAL_PANELS, ...SKY_PANELS, GRAND_PLATEAU, ...ROOT_PANELS, RACINE_MERE, ...VASE_PANELS, GRANDE_ECLUSE, ...MOBILE_PANELS, GRAND_MOBILE, ...FROST_PANELS, GRAND_LAC, ...STAR_PANELS, GRAND_ATLAS];
 const SKY_IDS = [...SKY_PANELS.map((p) => p.id), GRAND_PLATEAU.id];
 const ROOT_IDS = [...ROOT_PANELS.map((p) => p.id), RACINE_MERE.id];
 /** les éclats cachés dans la suite (ils apparaissent avec leur lieu) */
@@ -102,6 +108,16 @@ const MOBILE_IDS = [...MOBILE_PANELS.map((p) => p.id), GRAND_MOBILE.id];
 /** une case du Grand Lac (m) */
 const LAKE_CELL = 3;
 const FROST_IDS = [...FROST_PANELS.map((p) => p.id), GRAND_LAC.id];
+const STAR_IDS = [...STAR_PANELS.map((p) => p.id), GRAND_ATLAS.id];
+/** la nuit de l'Atlas : une lune pâle, un ciel d'encre */
+const NIGHT_SKY = new THREE.Color('#6f84d6');
+const NIGHT_GROUND = new THREE.Color('#1c2035');
+const NIGHT_FOG = new THREE.Color('#0b1030');
+const NIGHT_ZENITH = new THREE.Color('#040716');
+const NIGHT_MOON = new THREE.Color('#b4c3ff');
+/** le voyage par la lunette (secondes) */
+const STAR_TRIP = 6;
+const smooth = THREE.MathUtils.smoothstep;
 /** on vise la nacelle de la montgolfière d'un peu plus loin (elle est hors de la galerie) */
 const BALLOON_REACH = 7.5;
 /** le vol en montgolfière (secondes) */
@@ -155,6 +171,7 @@ const PLACES: { id: string; label: string; x: number; z: number; yaw: number; ne
   { id: 'observatoire', label: "L'Observatoire, en haut du phare", x: OBS_ARRIVAL.x, z: OBS_ARRIVAL.z, yaw: OBS_ARRIVAL.yaw },
   { id: 'galerie', label: 'La galerie du phare (la montgolfière)', x: GALLERY_BACK.x, z: GALLERY_BACK.z, yaw: GALLERY_BACK.yaw },
   { id: 'givre', label: 'Le Lac de Givre', x: GIVRE_ARRIVAL.x, z: GIVRE_ARRIVAL.z, yaw: GIVRE_ARRIVAL.yaw },
+  { id: 'atlas', label: "L'Atlas des étoiles (par la lunette)", x: ATLAS_ARRIVAL.x, z: ATLAS_ARRIVAL.z, yaw: ATLAS_ARRIVAL.yaw },
   { id: 'echos-entree', label: "L'entrée de la Grotte des Échos (côte ouest)", x: ECHO_OUTSIDE.x - 2, z: ECHO_OUTSIDE.z, yaw: -Math.PI / 2 },
   { id: 'echos', label: 'La Grotte des Échos', x: ECHO_ARRIVAL.x, z: ECHO_ARRIVAL.z, yaw: ECHO_ARRIVAL.yaw },
 ];
@@ -451,7 +468,7 @@ export class Game {
     this.shards = new Shards(this.beacon.position, SECRET_IDS.length);
     this.scene.add(this.shards.group);
     // le récit : les billets du gardien, et la réponse de la mer à la fin
-    this.notes = new LoreNotes(NOTES.filter((n) => !['ciel', 'racines', 'bulle', 'observatoire', 'givre'].includes(n.zone)), this.save.notes ?? []);
+    this.notes = new LoreNotes(NOTES.filter((n) => !['ciel', 'racines', 'bulle', 'observatoire', 'givre', 'atlas'].includes(n.zone)), this.save.notes ?? []);
     this.skyNotes = new LoreNotes(NOTES.filter((n) => n.zone === 'ciel'), this.save.notes ?? []);
     this.scene.add(this.skyNotes.group);
     // la suite : l'Île du Ciel, qui dort sous la mer jusqu'à la transformation
@@ -533,6 +550,23 @@ export class Game {
     this.scene.add(this.obsNotes.group);
     this.givreNotes = new LoreNotes(NOTES.filter((n) => n.zone === 'givre'), this.save.notes ?? []);
     this.scene.add(this.givreNotes.group);
+    // l'Atlas des étoiles : l'île de nuit, ses pupitres, et le Grand Atlas à même la place
+    const charts = ZONE10.map((d) => parseAtlas(d));
+    this.atlas = buildAtlas(this.colliders, [...charts, parseAtlas(ZONE10_GRAND)]);
+    this.scene.add(this.atlas.group);
+    STAR_PANELS.forEach((spot, i) => {
+      this.addAtlasView(new AtlasView(charts[i]!, { x: spot.x, z: spot.z, yaw: spot.yaw, cell: 0.3 }));
+      this.colliders.addCircle(spot.x, spot.z, 0.45);
+    });
+    this.grandAtlas = new AtlasView(parseAtlas(ZONE10_GRAND), { x: GRAND_ATLAS.x, z: GRAND_ATLAS.z, yaw: GRAND_ATLAS.yaw, cell: ATLAS_CELL, kind: 'ground', y: ATLAS.y });
+    this.addAtlasView(this.grandAtlas);
+    for (const c of this.grandAtlas.obstacles()) this.colliders.addCircle(c.x, c.z, c.r);
+    // son plan, en petit, au bord de la place : on y lit tout le tracé d'un coup d'œil
+    this.atlasPlan = new AtlasView(parseAtlas(ZONE10_GRAND), { x: ATLAS_PLAN.x, z: ATLAS_PLAN.z, yaw: 0, cell: 0.26 });
+    this.scene.add(this.atlasPlan.group);
+    this.colliders.addCircle(ATLAS_PLAN.x, ATLAS_PLAN.z, 0.45);
+    this.atlasNotes = new LoreNotes(NOTES.filter((n) => n.zone === 'atlas'), this.save.notes ?? []);
+    this.scene.add(this.atlasNotes.group);
     this.scene.add(this.notes.group);
     for (const n of NOTES) this.colliders.addCircle(n.x, n.z, 0.3);
     this.answer = new SeaAnswer();
@@ -609,6 +643,8 @@ export class Game {
       a = p instanceof WorldLightPuzzle ? p.pickables.map((m) => m.getWorldPosition(new THREE.Vector3())) : [p.group.position.clone()];
       // le Grand Lac est vaste : on y est dès qu'on marche sur la glace
       if (p instanceof SlideView && p.lake) for (const dx of [-7, 0, 7]) for (const dz of [-7, 0, 7]) if (dx || dz) a.push(p.group.position.clone().add(new THREE.Vector3(dx, 0, dz)));
+      // le Grand Atlas couvre toute la place : on y est dès qu'on est près d'une pierre
+      if (p instanceof AtlasView && p.ground) a = Array.from({ length: p.starCount }, (_, i) => p.starWorld(i));
       this.anchors.set(p.id, a);
     }
     return a;
@@ -616,6 +652,7 @@ export class Game {
 
   /** Le lieu, pour les morceaux : comme les zones, plus l'Observatoire et la Grotte des Échos. */
   private musicPlaceAt(x: number, z: number): MusicPlace {
+    if (Math.hypot(x - ATLAS.x, z - ATLAS.z) < ATLAS.r + 60 && this.player.position.y > ATLAS.y - 60) return 'atlas';
     if (Math.hypot(x - GIVRE.x, z - GIVRE.z) < GIVRE.r + 60) return 'givre';
     if (Math.hypot(x - OBS.x, z - OBS.z) < OBS.r + 15) return 'observatoire';
     if (Math.hypot(x - ECHO.x, z - ECHO.z) < ECHO.r + 15) return 'echos';
@@ -632,7 +669,7 @@ export class Game {
   private updateMusic(dt: number): void {
     const menu = !!this.hud?.menuOpen;
     this.menuFor = menu ? this.menuFor + dt : 0;
-    const ending = !!(this.cinematic || this.finale || this.rootsEnd || this.obsEnd || this.givreEnd || this.depart) || !!this.hud?.endingOpen;
+    const ending = !!(this.cinematic || this.finale || this.rootsEnd || this.obsEnd || this.givreEnd || this.atlasEnd || this.depart) || !!this.hud?.endingOpen;
     const pos = this.player.position;
     const place: MusicPlace = ending ? 'fin' : menu && (!this.everStarted || this.menuFor > 2) ? 'titre' : this.musicPlaceAt(pos.x, pos.z);
     this.audio.setMusicPlace(place);
@@ -642,6 +679,7 @@ export class Game {
 
   /** Zone où se trouve le joueur (pour la musique). */
   private zoneAt(x: number, z: number): Zone {
+    if (Math.hypot(x - ATLAS.x, z - ATLAS.z) < ATLAS.r + 60 && this.player.position.y > ATLAS.y - 60) return 'atlas';
     if (Math.hypot(x - GIVRE.x, z - GIVRE.z) < GIVRE.r + 60) return 'givre';
     if (Math.hypot(x - BUBBLE.x, z - BUBBLE.z) < BUBBLE.r + 30) return 'bulle';
     if (Math.hypot(x - CAVE.x, z - CAVE.z) < CAVE.r + 15) return 'racines';
@@ -789,7 +827,7 @@ export class Game {
     const k = this.caveMix;
     const fog = this.scene.fog as THREE.Fog;
     fog.near = 90 + (14 - 90) * k;
-    fog.far = this.scope ? 2400 : this.fogFar + (80 - this.fogFar) * k;
+    fog.far = this.scope || this.starTrip ? 2400 : this.fogFar + (80 - this.fogFar) * k;
     this.caveLight.intensity = 160 * k;
     this.caveLight.visible = k > 0;
     // sous terre, on ne dessine que la grotte : l'île est loin (au-delà de la vue courte), la mer, le
@@ -806,6 +844,7 @@ export class Game {
     this.lights.sun.castShadow = !under;
     if (under) this.stars.visible = false;
     this.scene.environmentIntensity = 0.6 * (1 - 0.75 * k);
+    this.applyAtlasNight();
     if (k <= 0) return;
     const L = this.lights;
     const sea = this.underKind === 'bubble';
@@ -816,6 +855,33 @@ export class Game {
     fog.color.lerp(sea ? BUBBLE_FOG : CAVE_FOG, k);
     if (this.scene.background instanceof THREE.Color) this.scene.background.lerp(sea ? BUBBLE_FOG : CAVE_FOG, k);
     this.renderer.toneMappingExposure += (1.1 - this.renderer.toneMappingExposure) * k;
+  }
+
+  /**
+   * La nuit de l'Atlas : une lune pâle au lieu du soleil, un ciel d'encre, une brume bleu nuit,
+   * les étoiles partout (celles de la voûte, et le ciel propre à l'île).
+   */
+  private applyAtlasNight(): void {
+    const n = this.atlasMix;
+    this.atlas?.setNight(n);
+    if (n <= 0) return;
+    const L = this.lights;
+    L.sun.intensity *= 1 - 0.78 * n;
+    L.sun.color.lerp(NIGHT_MOON, n);
+    L.hemi.intensity += (1.25 - L.hemi.intensity) * n;
+    L.hemi.color.lerp(NIGHT_SKY, n);
+    L.hemi.groundColor.lerp(NIGHT_GROUND, n);
+    const fog = this.scene.fog as THREE.Fog;
+    fog.color.lerp(NIGHT_FOG, n);
+    if (this.scene.background instanceof THREE.Color) this.scene.background.lerp(NIGHT_FOG, n);
+    ZENITH.lerp(NIGHT_ZENITH, n);
+    HORIZON.lerp(NIGHT_FOG, n);
+    SUN_GLOW.lerp(NIGHT_MOON, n).multiplyScalar(1 - 0.5 * n);
+    this.renderer.toneMappingExposure += (1.08 - this.renderer.toneMappingExposure) * n;
+    this.scene.environmentIntensity *= 1 - 0.7 * n;
+    const m = this.stars.material as THREE.PointsMaterial;
+    m.opacity = Math.max(m.opacity, 0.9 * n);
+    this.stars.visible = m.opacity > 0.01;
   }
 
   /** 0 : dehors ; 1 : dans la grotte (lumière, brume, son de la mer) */
@@ -991,7 +1057,7 @@ export class Game {
 
   /** une séquence est en cours (le joueur ne marche pas, pas de menu pause) */
   get busy(): boolean {
-    return !!(this.cinematic || this.rise || this.lift || this.finale || this.bascule || this.passage || this.rootsEnd || this.appel || this.dive || this.ecluse || this.depart || this.obsEnd || this.givreEnd || this.flight || this.scope);
+    return !!(this.cinematic || this.rise || this.lift || this.finale || this.bascule || this.passage || this.rootsEnd || this.appel || this.dive || this.ecluse || this.depart || this.obsEnd || this.givreEnd || this.flight || this.scope || this.starTrip || this.atlasEnd);
   }
 
   /** La transformation : la terre tremble, l'île monte de la mer jusqu'au ciel, le pont s'allume. */
@@ -1242,6 +1308,13 @@ export class Game {
     // la Bulle illuminée une fois la Grande Écluse remplie
     this.bubble.setGlow(this.isSolved(GRANDE_ECLUSE.id) ? 1 : 0);
     this.givre.setGlow(this.isSolved(GRAND_LAC.id) ? 1 : 0);
+    this.applyAtlasSky();
+  }
+
+  /** les constellations de l'Atlas : une par carte tracée ; tout le ciel relié après le Grand Atlas */
+  private applyAtlasSky(): void {
+    STAR_IDS.forEach((id, i) => this.atlas.setConstellation(i, this.isSolved(id)));
+    this.atlas.setGlow(this.isSolved(GRAND_ATLAS.id) ? 1 : 0);
   }
 
   /** Le phare s'enfonce dans la colline (1) ou se tient à sa place (0) ; son faisceau le suit. */
@@ -1627,6 +1700,7 @@ export class Game {
     this.bubbleNotes.markRead(id);
     this.obsNotes.markRead(id);
     this.givreNotes.markRead(id);
+    this.atlasNotes.markRead(id);
     this.audio.click();
     this.hud?.showNote(NOTES[i]!.text, `billet ${i + 1} sur ${NOTES.length}${first ? '' : ' · déjà lu'}`);
     this.noteAt = this.player.position.clone();
@@ -1673,6 +1747,7 @@ export class Game {
       ['bulle', [...VASE_PANELS, GRANDE_ECLUSE], GRANDE_ECLUSE.id],
       ['observatoire', [...MOBILE_PANELS, GRAND_MOBILE], GRAND_MOBILE.id],
       ['givre', [...FROST_PANELS, GRAND_LAC], GRAND_LAC.id],
+      ['atlas', [...STAR_PANELS, GRAND_ATLAS], GRAND_ATLAS.id],
     ];
     const marks: MapMark[] = zones.flatMap(([zone, spots, big]) => spots.map((p) => {
       const v = this.panels.get(p.id)!;
@@ -1695,6 +1770,7 @@ export class Game {
       bubble: !!this.save.bubble,
       observatory: !!this.save.observatory,
       givre: !!this.save.givre,
+      atlas: !!this.save.atlas,
       boat: this.boat.waiting,
       echo: !!this.echo.save.visited,
     };
@@ -1708,13 +1784,13 @@ export class Game {
     const read = new Set(this.save.notes ?? []);
     const labels: Record<string, string> = {
       plage: 'sur la plage', jardin: 'dans le jardin', atelier: 'à l\'atelier', 'cloître': 'au cloître', phare: 'au pied du phare',
-      secret: 'quelque part, caché', ciel: 'sur l\'Île du Ciel', racines: 'dans la grotte', bulle: 'dans la Bulle', observatoire: 'à l\'Observatoire', givre: 'au Lac de Givre',
+      secret: 'quelque part, caché', ciel: 'sur l\'Île du Ciel', racines: 'dans la grotte', bulle: 'dans la Bulle', observatoire: 'à l\'Observatoire', givre: 'au Lac de Givre', atlas: 'dans l\'Atlas',
     };
-    const known = (z: string) => (z === 'ciel' ? !!this.save.sky : z === 'racines' ? !!this.save.deep : z === 'bulle' ? !!this.save.bubble : z === 'observatoire' ? !!this.save.observatory : z === 'givre' ? !!this.save.givre : true);
+    const known = (z: string) => (z === 'ciel' ? !!this.save.sky : z === 'racines' ? !!this.save.deep : z === 'bulle' ? !!this.save.bubble : z === 'observatoire' ? !!this.save.observatory : z === 'givre' ? !!this.save.givre : z === 'atlas' ? !!this.save.atlas : true);
     // les mots des fins vécues, d'abord (on ne les affiche plus à l'écran)
     const endings: Record<string, string> = {
       answer: 'fin : le phare se rallume', full: 'fin : les lanternes rentrent', final: 'fin : la dernière lettre', roots: 'fin : le phare sort de la colline',
-      bubble: 'fin : la Bulle répond', mobile: 'fin : tout tient', boat: 'fin : la barque de papier', givre: 'fin : le lac chante',
+      bubble: 'fin : la Bulle répond', mobile: 'fin : tout tient', boat: 'fin : la barque de papier', givre: 'fin : le lac chante', atlas: 'fin : le ciel se relie',
     };
     const stories = (this.save.stories ?? []).filter((k): k is keyof typeof ENDING => k in ENDING).map((k) => ({ zone: endings[k] ?? 'fin', text: ENDING[k] }));
     this.hud?.setJournal([...stories, ...NOTES.filter((n) => read.has(n.id) || known(n.zone)).map((n) => ({ zone: labels[n.zone] ?? n.zone, text: read.has(n.id) ? n.text : null }))]);
@@ -1741,7 +1817,7 @@ export class Game {
 
   /** Vise un billet (tests). */
   aimAtNote(id: string): void {
-    const a = this.notes.anchor(id) ?? this.skyNotes.anchor(id) ?? this.caveNotes.anchor(id) ?? this.bubbleNotes.anchor(id) ?? this.obsNotes.anchor(id) ?? this.givreNotes.anchor(id);
+    const a = this.notes.anchor(id) ?? this.skyNotes.anchor(id) ?? this.caveNotes.anchor(id) ?? this.bubbleNotes.anchor(id) ?? this.obsNotes.anchor(id) ?? this.givreNotes.anchor(id) ?? this.atlasNotes.anchor(id);
     if (!a) throw new Error(`billet ${id} introuvable`);
     a.y += 0.25;
     const d = a.sub(this.player.position);
@@ -1781,6 +1857,7 @@ export class Game {
   observatory!: Observatory;
   obsNotes!: LoreNotes;
   givreNotes!: LoreNotes;
+  atlasNotes!: LoreNotes;
   private setLighthouseDoor: (k: number) => void = () => undefined;
   /** la porte du phare : 0 fermée, 1 ouverte (elle s'ouvre quand la Bulle a répondu) */
   private doorOpen = 0;
@@ -1927,14 +2004,25 @@ export class Game {
     this.persist();
   }
 
-  // ── la lunette de l'Observatoire ────────────────────────────────────────
-  /** on regarde dans la lunette : au loin, l'île de givre */
-  scope: { t: number; fov: number } | null = null;
+  // ── la lunette de l'Observatoire (et sa jumelle, sur l'Atlas) ────────────
+  /**
+   * On regarde dans la lunette : au loin, l'île de givre. Une fois que le lac a chanté, le regard
+   * monte ensuite vers une île de nuit, très haut, et l'on s'y envole. Depuis l'Atlas, la lunette
+   * jumelle montre le phare, tout en bas, et ramène sur sa galerie.
+   */
+  scope: { t: number; fov: number; from: 'phare' | 'atlas' } | null = null;
   hoveredScope = false;
+  /** quelle lunette est visée */
+  private scopeFrom: 'phare' | 'atlas' = 'phare';
 
-  startScope(): void {
+  /** l'Atlas s'ouvre quand le Grand Lac a chanté */
+  private atlasOpen(): boolean {
+    return this.isSolved(GRAND_LAC.id);
+  }
+
+  startScope(from: 'phare' | 'atlas' = 'phare'): void {
     if (this.busy) return;
-    this.scope = { t: 0, fov: this.camera.fov };
+    this.scope = { t: 0, fov: this.camera.fov, from };
     this.hoveredScope = false;
     this.audio.click();
     this.camera.fov = 9;
@@ -1943,16 +2031,42 @@ export class Game {
     this.applyDay();
   }
 
+  /** l'œil de la lunette du phare (au sommet, au-dessus de la montgolfière amarrée) */
+  private scopeEye(): THREE.Vector3 {
+    return new THREE.Vector3(LIGHTHOUSE.x + 1.5, galleryY() + 9.5, LIGHTHOUSE.z - 3);
+  }
+
   private updateScope(dt: number): void {
     const s = this.scope!;
     s.t += dt;
-    // depuis le sommet du phare (au-dessus de la montgolfière amarrée), le regard porte loin au
-    // nord, et dérive à peine
-    const eye = new THREE.Vector3(LIGHTHOUSE.x + 1.5, galleryY() + 9.5, LIGHTHOUSE.z - 3);
-    const target = new THREE.Vector3(GIVRE.x + Math.sin(s.t * 0.25) * 6, 3 + Math.sin(s.t * 0.4) * 1.5, GIVRE.z);
+    let eye: THREE.Vector3;
+    let target: THREE.Vector3;
+    let leave = 10;
+    if (s.from === 'atlas') {
+      // de l'Atlas : le phare, tout en bas, loin au sud-est
+      // (l'œil un peu en avant de la lunette, au-delà du bord : rien ne cache la vue)
+      const dir = new THREE.Vector3(LIGHTHOUSE.x - ATLAS_SCOPE.x, 0, LIGHTHOUSE.z - ATLAS_SCOPE.z).normalize();
+      eye = new THREE.Vector3(ATLAS_SCOPE.x, heightAt(ATLAS_SCOPE.x, ATLAS_SCOPE.z) + 1.7, ATLAS_SCOPE.z).addScaledVector(dir, 8);
+      target = new THREE.Vector3(LIGHTHOUSE.x + Math.sin(s.t * 0.3) * 3, galleryY() + Math.sin(s.t * 0.5), LIGHTHOUSE.z);
+      leave = 3.5;
+    } else {
+      // depuis le sommet du phare, le regard porte loin au nord, et dérive à peine ; si le lac a
+      // chanté, il monte ensuite vers l'île de nuit
+      eye = this.scopeEye();
+      target = new THREE.Vector3(GIVRE.x + Math.sin(s.t * 0.25) * 6, 3 + Math.sin(s.t * 0.4) * 1.5, GIVRE.z);
+      if (this.atlasOpen()) {
+        const k = smooth(s.t, 2, 5);
+        target.lerp(new THREE.Vector3(ATLAS.x, ATLAS.y - 6, ATLAS.z), k);
+        leave = 6;
+      }
+    }
     this.cameraOverride = { pos: eye, target };
     const m = this.player.move;
-    if (s.t > 10 || (s.t > 0.4 && (m.forward !== 0 || m.right !== 0))) this.endScope();
+    if (s.t > 0.4 && (m.forward !== 0 || m.right !== 0)) this.endScope();
+    else if (s.t > leave) {
+      if (s.from === 'atlas' || this.atlasOpen()) this.startStarTrip(s.from === 'atlas' ? 'phare' : 'atlas', eye, target);
+      else this.endScope();
+    }
   }
 
   endScope(): void {
@@ -1963,6 +2077,167 @@ export class Game {
     this.cameraOverride = null;
     this.hud?.setScope(false);
     this.applyDay();
+  }
+
+  /** à pied, sur le Grand Atlas : arriver près d'une pierre voisine trace son fil */
+  private walkAtlas(): void {
+    if (this.busy || !this.grandAtlas.powered || this.grandAtlas.solved) return;
+    const p = this.player.position;
+    if (!this.onAtlas(p)) return;
+    if (this.grandAtlas.walk(p.x, p.z) === 'denied') this.audio.denied();
+  }
+
+  /** la fin de l'Atlas (le dernier fil du Grand Atlas) */
+  atlasEnd: { t: number; shown: boolean; notes: number } | null = null;
+
+  private startAtlasEnd(): void {
+    this.atlasEnd = { t: 0, shown: false, notes: 0 };
+    this.audio.finale();
+  }
+
+  private updateAtlasEnd(dt: number): void {
+    const e = this.atlasEnd!;
+    e.t += dt;
+    const t = e.t;
+    // toutes les constellations s'allument et se rejoignent ; les pierres tintent l'une après l'autre
+    this.atlas.setGlow(smooth(t, 1, 7));
+    if (t > 1 && t < 9 && t > 1 + e.notes * 0.55) {
+      e.notes++;
+      this.audio.starNote(e.notes);
+      const i = (e.notes * 5) % this.grandAtlas.starCount;
+      this.sparks.burst(this.grandAtlas.starWorld(i), new THREE.Color(['#ffd36b', '#ff86a8', '#7fd8ff', '#c39bff'][e.notes % 4]!));
+    }
+    // la caméra s'élève au-dessus de la place, puis lève les yeux vers le ciel relié
+    const k = smooth(t, 0, 9);
+    const pos = new THREE.Vector3(ATLAS.x + 8 * Math.sin(t * 0.1), ATLAS.y + 5 + 26 * k, ATLAS.z + 30 - 8 * k);
+    const up = smooth(t, 4, 11);
+    const look = new THREE.Vector3(ATLAS.x, ATLAS.y + 150 * up, ATLAS.z - 70 * up);
+    this.cameraOverride = { pos, target: look };
+    if (t >= 12.5 && !e.shown) {
+      e.shown = true;
+      this.addStory('atlas');
+      this.finishSoon();
+    }
+  }
+
+  private endAtlasEnd(): void {
+    this.atlasEnd = null;
+    this.cameraOverride = null;
+    this.atlas.setGlow(1);
+    // on reprend au bord de la place, face au nord : le ciel est relié
+    this.player.place(ATLAS.x, ATLAS.z + 25, 0, 0.25);
+    this.persist();
+  }
+
+  // ── le voyage par la lunette ──────────────────────────────────────────
+  /** on tombe dans la lunette : le regard file jusqu'à l'autre île (sans fondu) */
+  starTrip: { t: number; to: 'atlas' | 'phare'; from: THREE.Vector3; look: THREE.Vector3; fov: number } | null = null;
+  atlas!: AtlasIsland;
+  grandAtlas!: AtlasView;
+  /** le plan du Grand Atlas (ne se touche pas : il recopie le tracé fait à pied) */
+  private atlasPlan!: AtlasView;
+  /** 0 : le ciel du jour ; 1 : la nuit de l'Atlas */
+  private atlasMix = 0;
+  /** l'Atlas (île, pupitres, billets) est-il dessiné ? */
+  private atlasShown = true;
+
+  private startStarTrip(to: 'atlas' | 'phare', from: THREE.Vector3, look: THREE.Vector3): void {
+    const fov = this.scope?.fov ?? 70;
+    this.scope = null;
+    this.hud?.setScope(false);
+    this.starTrip = { t: 0, to, from: from.clone(), look: look.clone(), fov };
+    this.audio.power();
+  }
+
+  /** où l'on arrive : l'œil du joueur et ce qu'il regarde */
+  private tripDest(to: 'atlas' | 'phare'): { eye: THREE.Vector3; look: THREE.Vector3 } {
+    if (to === 'atlas') {
+      const y = heightAt(ATLAS_ARRIVAL.x, ATLAS_ARRIVAL.z) + EYE;
+      return { eye: new THREE.Vector3(ATLAS_ARRIVAL.x, y, ATLAS_ARRIVAL.z), look: new THREE.Vector3(ATLAS.x, y - 1.5, ATLAS.z) };
+    }
+    const y = galleryY() + EYE;
+    return { eye: new THREE.Vector3(GALLERY_BACK.x, y, GALLERY_BACK.z), look: new THREE.Vector3(GALLERY_BACK.x, y - 0.5, GALLERY_BACK.z - 20) };
+  }
+
+  private updateStarTrip(dt: number): void {
+    const tr = this.starTrip!;
+    tr.t += dt;
+    const k = smooth(tr.t, 0, STAR_TRIP);
+    const d = this.tripDest(tr.to);
+    // une courbe : on monte un peu au-dessus de la ligne droite (on file parmi les étoiles)
+    const pos = tr.from.clone().lerp(d.eye, k);
+    pos.y += Math.sin(k * Math.PI) * 40;
+    const look = tr.look.clone().lerp(d.look, smooth(tr.t, STAR_TRIP * 0.45, STAR_TRIP));
+    this.cameraOverride = { pos, target: look };
+    const fov = 9 + (tr.fov - 9) * smooth(tr.t, 0.6, STAR_TRIP * 0.8);
+    if (Math.abs(this.camera.fov - fov) > 1e-3) {
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
+    }
+    if (tr.t >= STAR_TRIP) this.endStarTrip();
+  }
+
+  private endStarTrip(): void {
+    const tr = this.starTrip;
+    if (!tr) return;
+    this.starTrip = null;
+    this.cameraOverride = null;
+    this.camera.fov = tr.fov;
+    this.camera.updateProjectionMatrix();
+    if (tr.to === 'atlas') {
+      this.player.place(ATLAS_ARRIVAL.x, ATLAS_ARRIVAL.z, ATLAS_ARRIVAL.yaw, -0.05);
+      if (!this.save.atlas) {
+        this.save.atlas = true;
+        this.refreshJournal();
+      }
+    } else this.player.place(GALLERY_BACK.x, GALLERY_BACK.z, GALLERY_BACK.yaw, 0);
+    this.persist();
+    this.updateAtlasMix();
+    this.applyDay();
+    // les reflets du ciel suivent (la nuit là-haut, le jour en bas)
+    this.refreshEnv();
+  }
+
+  /** la nuit de l'Atlas : on y est (ou on y vole) ; l'île n'est dessinée que de près */
+  private updateAtlasMix(): void {
+    const cam = this.camera.position;
+    const near = Math.hypot(cam.x - ATLAS.x, cam.z - ATLAS.z) < ATLAS.r + 90 && cam.y > ATLAS.y - 90;
+    const tr = this.starTrip;
+    const mix = tr ? (tr.to === 'atlas' ? smooth(tr.t, 0.4, STAR_TRIP) : 1 - smooth(tr.t, 0, STAR_TRIP - 0.4)) : near ? 1 : 0;
+    if (Math.abs(mix - this.atlasMix) > 1e-4) {
+      this.atlasMix = mix;
+      this.applyDay();
+    }
+    const shown = !!tr || !!this.scope || Math.hypot(cam.x - ATLAS.x, cam.z - ATLAS.z) < 320 || !!this.atlasEnd;
+    if (shown !== this.atlasShown) {
+      this.atlasShown = shown;
+      this.atlas.group.visible = shown;
+      this.atlasNotes.group.visible = shown;
+      for (const id of STAR_IDS) this.panels.get(id)!.group.visible = shown;
+      this.atlasPlan.group.visible = shown;
+    }
+  }
+
+  private addAtlasView(view: AtlasView): void {
+    view.onSolved = () => this.onPanelSolved(view);
+    view.onTrace = (n) => this.audio.starNote(n);
+    view.onUnravel = () => this.audio.starUnravel();
+    this.panels.set(view.id, view);
+    this.scene.add(view.group);
+  }
+
+  /** tests : l'état de l'Atlas */
+  atlasInfo(): { visited: boolean; trip: string | null; night: number; shown: boolean; path: number[]; end: boolean; hoveredScope: boolean; stars: { x: number; z: number }[] } {
+    const stars = Array.from({ length: this.grandAtlas.starCount }, (_, i) => {
+      const w = this.grandAtlas.starWorld(i);
+      return { x: w.x, z: w.z };
+    });
+    return { visited: !!this.save.atlas, trip: this.starTrip?.to ?? null, night: this.atlasMix, shown: this.atlasShown, path: this.grandAtlas.path, end: !!this.atlasEnd, hoveredScope: this.hoveredScope, stars };
+  }
+
+  /** sur l'île de l'Atlas ? */
+  private onAtlas(p: THREE.Vector3): boolean {
+    return Math.hypot(p.x - ATLAS.x, p.z - ATLAS.z) < ATLAS.r + 10 && p.y > ATLAS.y - 20;
   }
 
   // ── le Lac de Givre ─────────────────────────────────────────────────────
@@ -2134,6 +2409,7 @@ export class Game {
     else if (view instanceof FoldView) this.addFoldView(view);
     else if (view instanceof MobileView) this.addMobileView(view);
     else if (view instanceof SlideView) this.addSlideView(view);
+    else if (view instanceof AtlasView) this.addAtlasView(view);
     else if (view instanceof LightPanel) {
       view.onSolved = () => this.onPanelSolved(view);
       view.onCrystal = (c) => this.audio.crystal(c);
@@ -2333,6 +2609,7 @@ export class Game {
       if (this.ecluse?.shown) this.endEcluse();
       if (this.obsEnd?.shown) this.endObsEnd();
       if (this.givreEnd?.shown) this.endGivreEnd();
+      if (this.atlasEnd?.shown) this.endAtlasEnd();
       if (this.depart?.shown) this.endDepart();
       if (touchInput) {
         touchInput.enabled = true;
@@ -2550,6 +2827,14 @@ export class Game {
       if (this.hud) this.startGivreEnd();
       else this.givre.setGlow(1);
     }
+    // une carte du ciel tracée : sa constellation s'allume au-dessus de l'île
+    const star = STAR_IDS.indexOf(id);
+    if (star >= 0) this.atlas.setConstellation(star, true);
+    // le Grand Atlas : tout le ciel se relie
+    if (id === GRAND_ATLAS.id && !this.save.solved.includes(id)) {
+      if (this.hud) this.startAtlasEnd();
+      else this.atlas.setGlow(1);
+    }
     // la Grande Écluse : la Bulle répond au phare
     if (id === GRANDE_ECLUSE.id && !this.save.solved.includes(id)) {
       if (this.hud) this.startEcluse();
@@ -2621,7 +2906,7 @@ export class Game {
       return;
     }
     if (this.hoveredScope) {
-      this.startScope();
+      this.startScope(this.scopeFrom);
       return;
     }
     if (this.hoveredEcho) {
@@ -2680,12 +2965,12 @@ export class Game {
       ? this.raycaster.intersectObjects(candidates, false).find((h) => h.distance <= (h.object.userData.panel as PuzzleView).reach)
       : undefined;
     // un billet du gardien, plus proche qu'une pièce d'énigme ?
-    const notePicks = [...this.notes.pickables, ...(this.save.sky ? this.skyNotes.pickables : []), ...(this.save.deep ? this.caveNotes.pickables : []), ...(this.save.bubble ? this.bubbleNotes.pickables : []), ...(this.save.observatory ? this.obsNotes.pickables : []), ...(this.save.givre ? this.givreNotes.pickables : [])];
+    const notePicks = [...this.notes.pickables, ...(this.save.sky ? this.skyNotes.pickables : []), ...(this.save.deep ? this.caveNotes.pickables : []), ...(this.save.bubble ? this.bubbleNotes.pickables : []), ...(this.save.observatory ? this.obsNotes.pickables : []), ...(this.save.givre ? this.givreNotes.pickables : []), ...(this.save.atlas ? this.atlasNotes.pickables : [])];
     const noteHit = this.raycaster.intersectObjects(notePicks, false)[0];
     const note = noteHit && noteHit.distance <= NOTE_REACH && (!hit || noteHit.distance < hit.distance) ? (noteHit.object.userData.note as string) : null;
     if (note !== this.hoveredNote) {
       this.hoveredNote = note;
-      for (const n of [this.notes, this.skyNotes, this.caveNotes, this.bubbleNotes, this.obsNotes, this.givreNotes]) n.setHover(note);
+      for (const n of [this.notes, this.skyNotes, this.caveNotes, this.bubbleNotes, this.obsNotes, this.givreNotes, this.atlasNotes]) n.setHover(note);
     }
     // la barque du 100 %, au bord de l'eau
     const boatHit = this.boat.waiting && !this.busy ? this.raycaster.intersectObject(this.boat.pick, false)[0] : undefined;
@@ -2695,7 +2980,10 @@ export class Game {
       this.boat.setHover(boat);
     }
     // la lunette de l'Observatoire
-    const scopeHit = !this.busy && this.inObs(this.player.position) && !boat ? this.raycaster.intersectObject(this.observatory.scopePick, false)[0] : undefined;
+    // (ou sa jumelle, au bord de l'Atlas)
+    const onAtlas = this.onAtlas(this.player.position);
+    this.scopeFrom = onAtlas ? 'atlas' : 'phare';
+    const scopeHit = !this.busy && (this.inObs(this.player.position) || onAtlas) && !boat ? this.raycaster.intersectObject(onAtlas ? this.atlas.scopePick : this.observatory.scopePick, false)[0] : undefined;
     this.hoveredScope = !!scopeHit && scopeHit.distance <= 3.5 && !note && (!hit || scopeHit.distance < hit.distance);
     // la montgolfière (à la galerie du phare, ou sur l'île de givre)
     const balloonHit = this.balloon.group.visible && !this.busy && !boat ? this.raycaster.intersectObject(this.balloon.pick, false)[0] : undefined;
@@ -2765,7 +3053,7 @@ export class Game {
     this.timer.update();
     const dt = Math.min(0.05, this.timer.getDelta());
     this.time += dt;
-    if (!this.rise && !this.lift && !this.finale && !this.bascule && !this.passage && !this.rootsEnd && !this.appel && !this.dive && !this.ecluse && !this.depart && !this.obsEnd && !this.givreEnd && !this.flight) this.player.update(dt);
+    if (!this.rise && !this.lift && !this.finale && !this.bascule && !this.passage && !this.rootsEnd && !this.appel && !this.dive && !this.ecluse && !this.depart && !this.obsEnd && !this.givreEnd && !this.flight && !this.starTrip && !this.atlasEnd) this.player.update(dt);
     if (this.cameraOverride) {
       this.camera.position.copy(this.cameraOverride.pos);
       this.camera.lookAt(this.cameraOverride.target);
@@ -2826,6 +3114,9 @@ export class Game {
     if (this.depart) this.updateDepart(dt);
     if (this.flight) this.updateFlight(dt);
     if (this.scope) this.updateScope(dt);
+    if (this.starTrip) this.updateStarTrip(dt);
+    if (this.atlasEnd) this.updateAtlasEnd(dt);
+    this.walkAtlas();
     this.updateFinish();
     this.boat.update(this.time, this.camera.position);
     this.checkLift();
@@ -2839,8 +3130,14 @@ export class Game {
     // la neige tombe, l'aurore ondule (la nuit surtout)
     this.givre.update(this.time, dt, this.camera.position, THREE.MathUtils.clamp((this.day - 3.6) / 1.4, 0, 1));
     this.observatory.update(this.time);
+    if (this.atlasShown) {
+      this.atlas.update(this.time, dt);
+      this.atlasPlan.mirror(this.grandAtlas);
+      this.atlasPlan.update(dt, this.time);
+    }
     this.obsNotes.update(this.time);
     this.givreNotes.update(this.time);
+    this.atlasNotes.update(this.time);
     this.echo.update(dt, this.time);
     this.bubble.setOpen(this.bubbleOpen);
     this.bubble.update(this.time);
@@ -2852,6 +3149,7 @@ export class Game {
       this.camera.lookAt(this.cameraOverride.target);
     }
     this.updateCaveMix(dt);
+    this.updateAtlasMix();
     this.updateObsView();
     this.answer.update(dt, this.time);
     if (this.shards.complete) {
@@ -2910,6 +3208,18 @@ export class Game {
 
   /** Place le joueur devant un panneau. */
   view(id: string): void {
+    // l'Atlas : devant un pupitre, le regard sur la carte du ciel ; le Grand Atlas, depuis le bord
+    const starSpot = STAR_PANELS.find((p) => p.id === id);
+    if (starSpot) {
+      const st = standPoint(starSpot, 1.5);
+      this.player.place(st.x, st.z, starSpot.yaw, -0.15);
+      return;
+    }
+    if (id === GRAND_ATLAS.id) {
+      // devant son plan, au bord de la place : le plan en bas, les pierres au-delà
+      this.player.place(ATLAS_PLAN.x, ATLAS_PLAN.z + 2.4, 0, -0.24);
+      return;
+    }
     // le Lac de Givre : devant une table de glisse, le regard plongé dessus
     const frostSpot = FROST_PANELS.find((p) => p.id === id);
     if (frostSpot) {
@@ -2936,7 +3246,7 @@ export class Game {
     // une alcôve de la Grotte des Échos : devant son module, à la bonne distance
     const echoSpot = ECHO_MODULES.find((m) => `echo-${m.kind}` === id);
     if (echoSpot) {
-      const [d, pitch] = ({ lumiere: [1.6, -0.55], pliage: [1.5, -0.6], ombres: [2.3, -0.25], inclinaison: [1.5, -0.6], racines: [1.5, -0.6], vases: [2.6, -0.05], mobiles: [1.7, 0.05], glisse: [1.45, -0.62] } as const)[echoSpot.kind];
+      const [d, pitch] = ({ lumiere: [1.6, -0.55], pliage: [1.5, -0.6], ombres: [2.3, -0.25], inclinaison: [1.5, -0.6], racines: [1.5, -0.6], vases: [2.6, -0.05], mobiles: [1.7, 0.05], glisse: [1.45, -0.62], atlas: [1.5, -0.2] } as const)[echoSpot.kind];
       const st = standPoint(echoSpot, d);
       this.player.place(st.x, st.z, echoSpot.yaw, pitch);
       return;
@@ -3074,6 +3384,7 @@ export class Game {
       { group: 'Zone 7 · Bulle', items: VASE_IDS.map((id) => ({ id, label: id === GRANDE_ECLUSE.id ? 'Grande Écluse' : id })) },
       { group: 'Zone 8 · Observatoire', items: MOBILE_IDS.map((id) => ({ id, label: id === GRAND_MOBILE.id ? 'Grand Mobile' : id })) },
       { group: 'Zone 9 · Lac de Givre', items: FROST_IDS.map((id) => ({ id, label: id })) },
+      { group: 'Zone 10 · Atlas des étoiles', items: STAR_IDS.map((id) => ({ id, label: id === GRAND_ATLAS.id ? 'Grand Atlas' : id })) },
       { group: 'Éclats (secrets)', items: SECRET_IDS.map((id) => ({ id, label: `Éclat : ${id.replace('eclat-', '')}` })) },
     ];
   }
@@ -3088,7 +3399,7 @@ export class Game {
     // … et pour les Racines, la grotte est ouverte (sans la bascule)
     const all = action === 'all' || action === 'every';
     // tout résoudre, c'est aussi la Bulle : on la compte comme visitée (sa carte, ses billets)
-    const bubbleTarget = all || VASE_IDS.includes(id) || MOBILE_IDS.includes(id) || FROST_IDS.includes(id);
+    const bubbleTarget = all || VASE_IDS.includes(id) || MOBILE_IDS.includes(id) || FROST_IDS.includes(id) || STAR_IDS.includes(id);
     const deepTarget = all || ROOT_IDS.includes(id) || bubbleTarget;
     const skyTarget = deepTarget || SKY_IDS.includes(id);
     // revenir en arrière : si des énigmes au-delà du point choisi sont déjà résolues, on réécrit
@@ -3116,6 +3427,8 @@ export class Game {
     }
     // la Bulle : on y va directement (sans la plongée)
     if (bubbleTarget && !this.save.bubble) this.save.bubble = true;
+    // l'Atlas : on y est passé par la lunette (sa carte, ses billets)
+    if ((all || STAR_IDS.includes(id)) && !this.save.atlas) this.save.atlas = true;
     if (action !== 'goto') {
       const order = POWER.map((p) => p.id);
       const at = order.indexOf(id);
@@ -3172,6 +3485,8 @@ export class Game {
     save.deep = deepTarget || (kept.has(GRAND_PLATEAU.id) && !!save.deep);
     // la Bulle ne reste « visitée » que si l'on revient après la Racine-mère ; la barque repart à zéro
     save.bubble = bubbleTarget || (kept.has(RACINE_MERE.id) && !!save.bubble);
+    // l'Atlas reste « visité » si l'on revient vers l'une de ses cartes, ou après le Grand Lac
+    save.atlas = STAR_IDS.includes(id) || (kept.has(GRAND_LAC.id) && !!save.atlas);
     save.departed = false;
     this.view(id);
     save.player = { x: this.player.position.x, z: this.player.position.z, yaw: this.player.yaw };
@@ -3214,6 +3529,9 @@ export class Game {
     } else if (which === 'givre') {
       this.givre.setGlow(0);
       this.startGivreEnd();
+    } else if (which === 'atlas') {
+      this.atlas.setGlow(0);
+      this.startAtlasEnd();
     } else if (which === 'barque') {
       this.boat.set(true, false);
       this.startDepart();
@@ -3246,6 +3564,10 @@ export class Game {
     if (this.givreEnd) {
       this.givreEnd = null;
       this.givre.setGlow(this.isSolved(GRAND_LAC.id) ? 1 : 0);
+    }
+    if (this.atlasEnd) {
+      this.atlasEnd = null;
+      this.applyAtlasSky();
     }
     if (this.depart) {
       this.depart = null;
@@ -3291,6 +3613,13 @@ export class Game {
       if (this.depart) this.updateDepart(0.05);
       if (this.flight) this.updateFlight(0.05);
       if (this.scope) this.updateScope(0.05);
+      if (this.starTrip) this.updateStarTrip(0.05);
+      if (this.atlasEnd) this.updateAtlasEnd(0.05);
+      this.walkAtlas();
+      this.atlas.update(this.time, 0.05);
+      this.atlasPlan.mirror(this.grandAtlas);
+      this.atlasPlan.update(0.05, this.time);
+      this.updateAtlasMix();
       this.updateFinish();
       this.updateBalloon(this.time);
       this.updateLakeBlocks();

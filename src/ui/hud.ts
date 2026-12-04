@@ -30,7 +30,7 @@ export interface HudCallbacks {
   onMute: () => void;
 }
 
-export type Cinematic = 'phare' | 'ile' | 'vraie' | 'bascule' | 'racines' | 'appel' | 'ecluse' | 'mobile' | 'givre' | 'barque';
+export type Cinematic = 'phare' | 'ile' | 'vraie' | 'bascule' | 'racines' | 'appel' | 'ecluse' | 'mobile' | 'givre' | 'atlas' | 'barque';
 
 export type CheatAction = 'goto' | 'before' | 'upto' | 'all' | 'every';
 /** Énigmes proposées au mode test, groupées par zone, dans l'ordre de progression. */
@@ -172,6 +172,7 @@ export class Hud {
                 <option value="ecluse">La Grande Écluse (la Bulle répond)</option>
                 <option value="mobile">Le Grand Mobile (tout tient)</option>
                 <option value="givre">Le Grand Lac (le lac chante)</option>
+                <option value="atlas">Le Grand Atlas (le ciel se relie)</option>
                 <option value="barque">La barque de papier (le 100 %)</option>
               </select>
             </label>

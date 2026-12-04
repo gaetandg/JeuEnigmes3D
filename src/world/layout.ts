@@ -357,12 +357,12 @@ export const ECHO_OUTSIDE = { x: -104.5, z: -10, yaw: Math.PI / 2 };
 export const ECHO_ARRIVAL = { x: ECHO.x, z: ECHO.z + 9, yaw: 0 };
 /** la pierre du retour, à côté de l'arrivée */
 export const ECHO_EXIT = { x: ECHO.x + 3.2, z: ECHO.z + 10.2 };
-export type EchoLang = 'lumiere' | 'pliage' | 'ombres' | 'inclinaison' | 'racines' | 'vases' | 'mobiles' | 'glisse';
+export type EchoLang = 'lumiere' | 'pliage' | 'ombres' | 'inclinaison' | 'racines' | 'vases' | 'mobiles' | 'glisse' | 'atlas';
 /**
  * Les alcôves en cercle, une par langage (la place du sud reste libre : c'est l'arrivée), et ce
  * qui les allume. Un lieu nouveau, un langage nouveau : une alcôve de plus, le cercle se resserre.
  */
-const ECHO_LANGS = [['lumiere', 'tours'], ['pliage', 'grand-pli'], ['ombres', 'cadran'], ['inclinaison', 'grand-plateau'], ['racines', 'racine-mere'], ['vases', 'grande-ecluse'], ['mobiles', 'grand-mobile'], ['glisse', 'grand-lac']] as const;
+const ECHO_LANGS = [['lumiere', 'tours'], ['pliage', 'grand-pli'], ['ombres', 'cadran'], ['inclinaison', 'grand-plateau'], ['racines', 'racine-mere'], ['vases', 'grande-ecluse'], ['mobiles', 'grand-mobile'], ['glisse', 'grand-lac'], ['atlas', 'grand-atlas']] as const;
 export const ECHO_MODULES: { kind: EchoLang; x: number; z: number; yaw: number; a: number; unlock: string }[] = ECHO_LANGS.map(([kind, unlock], i) => {
   // n alcôves sur n + 1 places : celle du sud reste libre (l'arrivée)
   const a = Math.PI / 2 + ((i + 1) * Math.PI * 2) / (ECHO_LANGS.length + 1);
@@ -462,3 +462,36 @@ export const GIVRE_ARRIVAL = { x: GIVRE.x + 3, z: GIVRE.z + 30.5, yaw: 0 };
 export const GALLERY_BALLOON = { x: LIGHTHOUSE.x, z: LIGHTHOUSE.z - 6.6 };
 /** en revenant : sur la galerie, face au nord (la montgolfière devant soi) */
 export const GALLERY_BACK = { x: LIGHTHOUSE.x - 1.2, z: LIGHTHOUSE.z - 3.4, yaw: 0 };
+
+// ── Zone 10 : l'Atlas des étoiles ─────────────────────────────────────────
+/**
+ * Une île de nuit qui flotte très haut, au nord-ouest, parmi les étoiles : on n'y va qu'à travers
+ * la lunette du gardien (une fois que le lac a chanté). `y` : le niveau de la grande place.
+ */
+export const ATLAS = { x: -260, z: -560, y: 200, r: 40 };
+/** le bord (découpé) de l'île, selon l'angle */
+export function atlasEdge(a: number): number {
+  return ATLAS.r + 3 * Math.sin(3 * a + 1.3) + 2 * Math.sin(5 * a + 0.4) + 1.2 * Math.sin(8 * a + 2);
+}
+/** l'écart entre deux pierres levées du Grand Atlas (m) */
+export const ATLAS_CELL = 6;
+/** les pupitres des cartes du ciel, en cercle autour de la grande place (la place du sud reste libre) */
+export const STAR_PANELS: PanelSpot[] = Array.from({ length: 8 }, (_, i) => {
+  const a = Math.PI / 2 + ((i + 1) * Math.PI * 2) / 9;
+  const r = 29;
+  return {
+    id: `e${i + 1}`,
+    x: ATLAS.x + Math.cos(a) * r,
+    z: ATLAS.z + Math.sin(a) * r,
+    yaw: Math.atan2(Math.cos(a), Math.sin(a)),
+    requires: chainReq(seq('e', 8), i, ['grand-lac']),
+  };
+});
+/** le Grand Atlas : des pierres levées sur la grande place, qu'on relie en marchant */
+export const GRAND_ATLAS = { id: 'grand-atlas', x: ATLAS.x, z: ATLAS.z, yaw: 0, requires: endReq(seq('e', 8)) };
+/** en arrivant par la lunette : au sud de l'île, face à la place */
+export const ATLAS_ARRIVAL = { x: ATLAS.x, z: ATLAS.z + 33, yaw: 0 };
+/** le plan du Grand Atlas : un pupitre au bord sud de la place, qui montre tout le tracé en petit */
+export const ATLAS_PLAN = { x: ATLAS.x + 3.5, z: ATLAS.z + 23.5 };
+/** la lunette jumelle, au bord sud, tournée vers le phare (pour rentrer) */
+export const ATLAS_SCOPE = { x: ATLAS.x + 4, z: ATLAS.z + 35.5 };
