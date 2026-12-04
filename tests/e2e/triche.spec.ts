@@ -504,3 +504,36 @@ test('les vrais morceaux : au départ, celui du jardin se joue (et se charge san
   expect(failed.filter((u) => u.includes('/music/'))).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test('la fin du Grand Mobile : la montgolfière monte s’amarrer à la galerie, et l’on reprend à côté d’elle', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('keep')) localStorage.clear();
+  });
+  await page.goto('./?debug');
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
+  await page.locator('[data-action="start"]').click();
+  // tout jusqu'au Grand Mobile, puis on le résout : la fin de l'Observatoire se joue
+  await page.evaluate(() => {
+    window.__game.cheat('before', 'grand-mobile');
+    window.__game.solve('grand-mobile');
+  });
+  await page.evaluate(() => window.__game.advance(13.6));
+  const low = await page.evaluate(() => window.__game.balloon());
+  expect(low.visible).toBe(true);
+  await page.evaluate(() => window.__game.advance(3));
+  await page.screenshot({ path: 'test-results/montgolfiere-arrive.png' });
+  await page.evaluate(() => window.__game.advance(4));
+  const moored = await page.evaluate(() => window.__game.balloon());
+  expect(moored.y - low.y).toBeGreaterThan(15);
+  expect(moored.at).toBe('phare');
+  // « Tout tient. » ; on continue : sur la galerie, face à la nacelle
+  await expect(page.locator('.finale')).toBeVisible();
+  await page.locator('.finale [data-action="continue"]').click();
+  const p = await page.evaluate(() => window.__game.player());
+  expect(Math.hypot(p.x, p.z + 112)).toBeLessThan(4.1);
+  expect(p.y).toBeGreaterThan(50);
+  expect(errors).toEqual([]);
+});
