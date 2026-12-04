@@ -8,8 +8,9 @@ import { parseTilt, solveTilt } from '../../src/core/tilt/index.ts';
 import { checkRoots, parseRoots, solveRoots } from '../../src/core/roots/index.ts';
 import { isSolved as vasesSolved, parseVases, solveVases } from '../../src/core/vases/index.ts';
 import { isSolved as mobileSolved, parseMobile, solveMobile } from '../../src/core/mobile/index.ts';
+import { isSolved as slideSolved, parseSlide, solveSlide, startSlide } from '../../src/core/slide/index.ts';
 
-const KINDS: EchoKind[] = ['lumiere', 'pliage', 'ombres', 'inclinaison', 'racines', 'vases', 'mobiles'];
+const KINDS: EchoKind[] = ['lumiere', 'pliage', 'ombres', 'inclinaison', 'racines', 'vases', 'mobiles', 'glisse'];
 const TIERS: Tier[] = [0, 1, 2];
 
 /** Chaque énigme générée : pas résolue au départ, une solution (unique), atteignable. */
@@ -62,6 +63,13 @@ function validate(e: EchoDef): { moves: number } {
       expect(solveMobile(p, 2).count).toBe(1);
       return { moves: p.fixed.filter((f) => !f).length };
     }
+    case 'glisse': {
+      const p = parseSlide(e.def);
+      expect(slideSolved(p, startSlide(p))).toBe(false);
+      const r = solveSlide(p);
+      expect(r.minMoves).not.toBeNull();
+      return { moves: r.minMoves! };
+    }
   }
 }
 
@@ -87,7 +95,7 @@ describe('Grotte des Échos : énigmes tirées au hasard', () => {
   }
 
   it('plus grande, plus longue : la difficulté monte avec la taille', () => {
-    for (const kind of ['vases', 'inclinaison', 'ombres'] as EchoKind[]) {
+    for (const kind of ['vases', 'inclinaison', 'ombres', 'glisse'] as EchoKind[]) {
       const avg = (tier: Tier) => {
         let sum = 0;
         for (let seed = 1; seed <= 6; seed++) sum += validate(generateEcho(kind, tier, seed * 37)!).moves;
