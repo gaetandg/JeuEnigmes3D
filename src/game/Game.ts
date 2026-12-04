@@ -104,6 +104,8 @@ const FROST_IDS = FROST_PANELS.map((p) => p.id);
 const BALLOON_REACH = 7.5;
 /** le vol en montgolfière (secondes) */
 const FLIGHT = 16;
+/** la fin de l'Observatoire : quand on sort voir la montgolfière arriver (secondes) */
+const REVEAL = 13.4;
 const SKY_SECRET = 'eclat-nuages';
 const CAVE_SECRET = 'eclat-alcove';
 
@@ -1734,7 +1736,7 @@ export class Game {
   /** la porte du phare : 0 fermée, 1 ouverte (elle s'ouvre quand la Bulle a répondu) */
   private doorOpen = 0;
   /** la fin de l'Observatoire (le Grand Mobile tient droit) */
-  obsEnd: { t: number; shown: boolean } | null = null;
+  obsEnd: { t: number; shown: boolean; dark?: boolean; out?: boolean } | null = null;
 
   private addMobileView(view: MobileView): void {
     view.onSolved = () => this.onPanelSolved(view);
@@ -1835,11 +1837,28 @@ export class Game {
       this.sparks.burst(new THREE.Vector3(OBS.x + Math.cos(a) * 3, OBS.y + 4 + Math.random() * 4, OBS.z + Math.sin(a) * 3), new THREE.Color(['#ffd36b', '#9a8cff', '#7fe0b0', '#6cc8ff'][Math.floor(Math.random() * 4)]!), 14, 2);
     }
     // on recule vers le mur, et le regard monte le long du mobile jusqu'au ciel, par le dôme
-    const k = S(t, 0.5, 11);
-    const pos = new THREE.Vector3(OBS.x, OBS.y + 1.6 + 1.2 * k, OBS.z + 6 + 3.5 * k);
-    const look = new THREE.Vector3(OBS.x, OBS.y + 4 + 9 * S(t, 4, 13), OBS.z);
-    this.cameraOverride = { pos, target: look };
-    if (t >= 14 && !e.shown) {
+    if (t < REVEAL) {
+      const k = S(t, 0.5, 11);
+      const pos = new THREE.Vector3(OBS.x, OBS.y + 1.6 + 1.2 * k, OBS.z + 6 + 3.5 * k);
+      const look = new THREE.Vector3(OBS.x, OBS.y + 4 + 9 * S(t, 4, 13), OBS.z);
+      this.cameraOverride = { pos, target: look };
+      if (t >= REVEAL - 0.6 && !e.dark) {
+        e.dark = true;
+        this.hud?.fade(1, 500);
+      }
+    } else {
+      // dehors, au sommet du phare : la montgolfière monte d'en dessous et vient s'amarrer
+      if (!e.out) {
+        e.out = true;
+        this.hud?.fade(0, 800);
+        this.audio.power();
+      }
+      const moor = this.balloonMooring('phare');
+      const k = S(t, REVEAL + 0.3, REVEAL + 5.5);
+      const pos = new THREE.Vector3(LIGHTHOUSE.x + 11 - 3 * k, moor.y + 2 + 1.5 * k, LIGHTHOUSE.z - 17 + 2 * k);
+      this.cameraOverride = { pos, target: moor.clone().add(new THREE.Vector3(0, 2.2 - 6 * (1 - k), 0)) };
+    }
+    if (t >= REVEAL + 7 && !e.shown) {
       e.shown = true;
       this.playing = false;
       this.hud?.showFinale(ENDING.mobile, this.stats(), 'Tout tient.', 'Continuer');
@@ -1850,7 +1869,8 @@ export class Game {
     this.obsEnd = null;
     this.cameraOverride = null;
     this.observatory.setGlow(1);
-    this.player.place(OBS_ARRIVAL.x, OBS_ARRIVAL.z, OBS_ARRIVAL.yaw, 0.35);
+    // on reprend sur la galerie, face à la montgolfière : on part quand on veut
+    this.player.place(GALLERY_BACK.x, GALLERY_BACK.z, GALLERY_BACK.yaw, 0.12);
     this.persist();
   }
 
@@ -1884,13 +1904,21 @@ export class Game {
     const ready = this.isSolved(GRAND_MOBILE.id);
     this.balloon.group.visible = ready;
     if (!ready) return;
-    if (!this.flight) {
+    if (this.obsEnd) {
+      // la fin de l'Observatoire : elle monte d'en dessous, la flamme ravivée, et s'amarre
+      const k = THREE.MathUtils.smoothstep(this.obsEnd.t, REVEAL + 0.3, REVEAL + 5.5);
+      this.balloonAt = 'phare';
+      this.balloon.group.position.copy(this.balloonMooring('phare')).add(new THREE.Vector3(1.5 * (1 - k), -26 * (1 - k), 2 * (1 - k)));
+      this.balloon.burn = 0.95 - 0.7 * k;
+    } else if (!this.flight) {
       const p = this.player.position;
       this.balloonAt = Math.hypot(p.x - GIVRE.x, p.z - GIVRE.z) < GIVRE.r + 60 ? 'givre' : 'phare';
       this.balloon.group.position.copy(this.balloonMooring(this.balloonAt));
       this.balloon.group.position.y += Math.sin(time * 0.9) * 0.06;
       this.balloon.burn = 0.2;
     }
+    // tant qu'on n'est jamais parti, la porte-fenêtre de l'Observatoire appelle
+    this.observatory.setBalconyCall(!this.save.givre);
     this.balloon.update(time);
   }
 

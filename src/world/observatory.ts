@@ -131,6 +131,8 @@ export interface Observatory {
   update(time: number): void;
   /** la fin : les appliques et la rose des vents s'embrasent */
   setGlow(k: number): void;
+  /** la montgolfière attend : la porte-fenêtre de la galerie palpite */
+  setBalconyCall(on: boolean): void;
 }
 
 /**
@@ -260,7 +262,9 @@ export function buildObservatory(colliders: Colliders): Observatory {
   const balconyStone = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 0.1, 18), stoneMaterial('#cfe0ee'));
   balconyStone.position.set(OBS_BALCONY.x, y + 0.05, OBS_BALCONY.z);
   g.add(balconyStone);
-  const balconyHalo = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 2.4, 18, 1, true), new THREE.MeshBasicMaterial({ color: '#bfe0ff', transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  const balconyGlow = new THREE.MeshBasicMaterial({ color: '#bfe0ff', transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const balconyHalo = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 2.4, 18, 1, true), balconyGlow);
+  let calling = false;
   balconyHalo.position.set(OBS_BALCONY.x, y + 1.25, OBS_BALCONY.z);
   g.add(balconyHalo);
 
@@ -268,6 +272,12 @@ export function buildObservatory(colliders: Colliders): Observatory {
     group: g,
     update(time) {
       exitGlow.opacity = 0.16 + 0.07 * Math.sin(time * 1.4);
+      // la porte-fenêtre : un appel doux, tant que la montgolfière attend son premier voyage
+      balconyGlow.opacity = calling ? 0.3 + 0.25 * Math.sin(time * 2.6) : 0.18;
+      skyMat.color.set(calling ? '#b9dcff' : '#9cc8f0').multiplyScalar(calling ? 1 + 0.35 * Math.sin(time * 2.6) : 1);
+    },
+    setBalconyCall(on) {
+      calling = on;
     },
     setGlow(k) {
       brass.emissive.set('#ffb45a').multiplyScalar(k * 0.6);
