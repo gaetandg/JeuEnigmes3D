@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GIVRE, GIVRE_LANDING, FROST_PANELS, givreEdge } from './layout.ts';
 import { heightAt } from './terrain.ts';
 import { mulberry32 } from './noise.ts';
+import { NOTES } from './lore.ts';
 import { stoneMaterial } from './props.ts';
 import type { Colliders } from '../game/colliders.ts';
 
@@ -118,8 +119,10 @@ export function buildGivre(colliders: Colliders): GivreIsland {
 
   // ── des sapins sous la neige (instanciés), sur la rive et vers le bord ──
   const trees: { x: number; z: number; s: number }[] = [];
+  // ni sur une table, ni sur le ponton, ni sur un billet du gardien (on doit les voir de loin)
+  const spots = [...FROST_PANELS, ...NOTES.filter((n) => n.zone === 'givre')];
   const clearOf = (x: number, z: number, d: number) =>
-    FROST_PANELS.every((p) => Math.hypot(x - p.x, z - p.z) > d) && Math.hypot(x - GIVRE_LANDING.x, z - GIVRE_LANDING.z) > d + 4;
+    spots.every((p) => Math.hypot(x - p.x, z - p.z) > d) && Math.hypot(x - GIVRE_LANDING.x, z - GIVRE_LANDING.z) > d + 4;
   for (let i = 0; trees.length < 46 && i < 600; i++) {
     const a = rnd() * Math.PI * 2;
     const r = GIVRE.lake + 9 + rnd() * (givreEdge(a) - GIVRE.lake - 16);
