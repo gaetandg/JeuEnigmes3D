@@ -74,6 +74,8 @@ export class Hud {
           <circle cx="22" cy="22" r="8" class="tip"/>
         </svg>
       </div>
+      <!-- la lunette : un cercle d'oculaire, le reste dans le noir -->
+      <div class="scope-view" hidden></div>
       <!-- dans un coin, petit : ce que font les deux boutons sur la pièce visée -->
       <div class="gesture-hint${touch ? ' touch' : ''}" hidden></div>
       <!-- l'aide : une lanterne, quand on est depuis un moment devant une énigme ; touche H -->
@@ -339,6 +341,12 @@ export class Hud {
     this.gestureKey = '?';
     this.pauseBtn.hidden = !this.touch;
     this.soundBtn.hidden = !(this.touch || this.muted);
+  }
+
+  /** On regarde dans la lunette : un cercle d'oculaire. */
+  setScope(on: boolean): void {
+    this.root.querySelector<HTMLElement>('.scope-view')!.hidden = !on;
+    this.crosshair.hidden = on || !this.title.hidden;
   }
 
   /** le menu (écran titre ou pause) est-il ouvert ? */
