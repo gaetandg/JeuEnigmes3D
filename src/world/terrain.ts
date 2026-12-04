@@ -155,8 +155,15 @@ export function playerGround(x: number, z: number): number {
   return onGallery(x, z) ? galleryY() : heightAt(x, z);
 }
 
+/** des endroits interdits qui changent (les trous d'eau du Grand Lac, la glace qui a cédé) */
+let walkBlocker: ((x: number, z: number) => boolean) | null = null;
+export function setWalkBlocker(f: ((x: number, z: number) => boolean) | null): void {
+  walkBlocker = f;
+}
+
 /** Peut-on poser le pied ici ? Pas dans la mer (la grotte et la Bulle, elles, sont à pied sec). */
 export function walkable(x: number, z: number): boolean {
+  if (walkBlocker && walkBlocker(x, z)) return false;
   const dObs = Math.hypot(x - OBS.x, z - OBS.z);
   if (dObs < OBS.r + 10) return dObs < OBS.r - 0.8; // tout autour, c'est le vide
   // dans l'emprise du phare : seulement la galerie (d'en bas, on n'y arrive pas : le phare bloque)

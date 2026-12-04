@@ -26,8 +26,11 @@ export class Colliders {
   circles: CircleCollider[] = [];
   segments: SegmentCollider[] = [];
 
-  addCircle(x: number, z: number, r: number, band?: { minY?: number; maxY?: number }): void {
-    this.circles.push({ x, z, r, ...band });
+  /** Un cercle ; on peut garder l'objet rendu et déplacer x, z (un bloc qui glisse). */
+  addCircle(x: number, z: number, r: number, band?: { minY?: number; maxY?: number }): CircleCollider {
+    const c = { x, z, r, ...band };
+    this.circles.push(c);
+    return c;
   }
 
   addSegment(s: SegmentCollider): void {

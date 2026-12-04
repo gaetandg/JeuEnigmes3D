@@ -32,6 +32,11 @@ export interface SlidePuzzle {
   start: number[];
   /** les cases de glace fêlée, dans l'ordre (leur rang = leur bit dans `broken`) */
   cracks: number[];
+  /**
+   * À pied (le Grand Lac) : on pousse un bloc en se tenant derrière lui ; il faut donc pouvoir
+   * s'y tenir (hors du plateau, ou sur de la glace libre : ni pilier, ni lame, ni trou, ni bloc).
+   */
+  push?: boolean;
 }
 
 export interface SlideState {
@@ -100,6 +105,21 @@ export function slide(p: SlidePuzzle, s: SlideState, stone: number, dir: SlideDi
   return { state: { pos, broken }, path, fell: false };
 }
 
+/** À pied : peut-on se tenir derrière la pierre pour la pousser dans cette direction ? */
+export function canPush(p: SlidePuzzle, s: SlideState, stone: number, dir: SlideDir): boolean {
+  if (!p.push) return true;
+  const at = s.pos[stone]!;
+  const x = (at % p.width) - DX[dir];
+  const y = Math.floor(at / p.width) - DY[dir];
+  if (x < 0 || y < 0 || x >= p.width || y >= p.height) return true;
+  const i = y * p.width + x;
+  const cell = p.cells[i]!;
+  if (cell.kind === 'pillar' || cell.kind === 'hole' || cell.kind === 'deflector') return false;
+  const ci = p.cracks.indexOf(i);
+  if (ci >= 0 && s.broken & (1 << ci)) return false;
+  return !s.pos.includes(i);
+}
+
 export function isSolved(p: SlidePuzzle, s: SlideState): boolean {
   return p.cells[s.pos[0]!]!.kind === 'target';
 }
@@ -126,6 +146,7 @@ export function solveSlide(p: SlidePuzzle, from: SlideState = startSlide(p), max
     const key = encodeSlide(s);
     for (let stone = 0; stone < s.pos.length && found === null; stone++) {
       for (let dir = 0 as SlideDir; dir < 4; dir = (dir + 1) as SlideDir) {
+        if (!canPush(p, s, stone, dir)) continue;
         const r = slide(p, s, stone, dir);
         if (!r || r.fell) continue;
         const nk = encodeSlide(r.state);

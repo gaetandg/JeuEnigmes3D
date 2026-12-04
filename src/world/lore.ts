@@ -123,6 +123,8 @@ export const NOTES: LoreNote[] = [
 export const ENDING = {
   /** le Grand Mobile tient droit : tout est à sa juste distance */
   mobile: "Tout tient : le phare, le ciel, les racines et la mer, chacun à sa juste distance. Rien ne pèse plus sur rien. Tu peux redescendre : la lumière tournera, et quelqu'un, en bas, la verra.",
+  /** le Grand Lac : le bloc d'or sur la rune, le lac chante */
+  givre: 'Le bloc d\'or a trouvé sa place : sous la glace, une lueur passe d\'une rive à l\'autre, et le lac se met à chanter. Même ici, si loin, la lumière du phare arrive.',
   answer: 'Au large, une lumière a répondu.',
   full: 'Toutes les couleurs sont revenues. Sur la mer, des dizaines de lanternes rentrent vers l\'île.',
   /** le 100 % : la barque de papier part au large, et quelqu'un, très loin, répond */

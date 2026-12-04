@@ -22,6 +22,8 @@ const MAX = Number(process.env.MAX ?? 6);
 const NEED = (process.env.NEED ?? '').split(',').filter(Boolean);
 const TRIES = Number(process.env.TRIES ?? 20000);
 const SHOW = Number(process.env.SHOW ?? 4);
+/** à pied : on pousse en se tenant derrière */
+const PUSH = process.env.PUSH === '1';
 let seed = Number(process.env.SEED ?? 1);
 const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 
@@ -93,7 +95,7 @@ for (let i = 0; i < TRIES; i++) {
   const grid = randomGrid();
   if (seen.has(grid)) continue;
   seen.add(grid);
-  const p = parseSlide({ id: 'gen', grid });
+  const p = parseSlide({ id: 'gen', grid, push: PUSH });
   const r = solveSlide(p, startSlide(p), 60_000);
   if (r.minMoves === null || r.minMoves < MIN || r.minMoves > MAX) continue;
   if (!NEED.every((n) => uses(p, r.path!, n))) continue;
