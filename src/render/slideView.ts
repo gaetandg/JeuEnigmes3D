@@ -157,6 +157,10 @@ export class SlideView implements PuzzleView {
   private detail = new THREE.Group();
   private stones: { mesh: THREE.Group; mat: THREE.MeshStandardMaterial; pick: THREE.Mesh }[] = [];
   private arrows: { mesh: THREE.Mesh; mat: THREE.MeshStandardMaterial; pick: THREE.Mesh }[] = [];
+  private trail: THREE.Mesh[] = [];
+  private trailMat = new THREE.MeshBasicMaterial({ color: '#bff3ff', transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false });
+  /** la trace montrée : pour quelle direction et quel état */
+  private trailKey = '';
   private cracks: { mesh: THREE.Mesh; intact: THREE.Texture; broken: THREE.Texture }[] = [];
   private frameMat: THREE.MeshStandardMaterial;
   private resetMat: THREE.MeshStandardMaterial;
@@ -265,11 +269,24 @@ export class SlideView implements PuzzleView {
       m.rotation.y = Math.atan2(-DX[d], -DY[d]) + Math.PI;
       m.visible = false;
       this.board.add(m);
-      const pick = new THREE.Mesh(new THREE.BoxGeometry(c * 0.8, c * 0.6, c * 0.8), new THREE.MeshBasicMaterial({ visible: false }));
+      // sa zone à viser : tout un quart du plateau, de la pierre vers deux coins (on vise large)
+      const zone = new THREE.BufferGeometry();
+      zone.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+      const pick = new THREE.Mesh(zone, new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide }));
       pick.userData = { panel: this, k: SLIDE_ARROW + d };
       pick.visible = false;
+      pick.frustumCulled = false;
       this.board.add(pick);
       this.arrows.push({ mesh: m, mat, pick });
+    }
+    // la trace de la glissade, quand on vise une direction : des points lumineux sur la glace
+    const dotGeo = new THREE.CircleGeometry(c * 0.1, 12).rotateX(-Math.PI / 2);
+    for (let i = 0; i < 14; i++) {
+      const dot = new THREE.Mesh(dotGeo, this.trailMat);
+      dot.visible = false;
+      dot.renderOrder = 4;
+      this.board.add(dot);
+      this.trail.push(dot);
     }
     // la pierre de remise à zéro, au coin proche droit
     this.resetMat = new THREE.MeshStandardMaterial({ color: '#7a8590', roughness: 0.6, emissive: '#000000' });
@@ -320,18 +337,38 @@ export class SlideView implements PuzzleView {
     this.placeArrows();
   }
 
-  /** les flèches autour de la pierre choisie (seulement là où elle peut aller) */
+  /**
+   * Les flèches autour de la pierre choisie (seulement là où elle peut aller), et leurs zones : le
+   * plateau partagé en quatre par les diagonales qui partent de la pierre vers les coins ; viser
+   * n'importe où dans un quart l'envoie de ce côté.
+   */
   private placeArrows(): void {
     const sel = this.selected;
+    const { width: w, height: h } = this.puzzle;
+    const X = (w / 2) * this.c + this.c * 0.6;
+    const Z = (h / 2) * this.c + this.c * 0.6;
+    // les coins, dans l'ordre : fond-gauche, fond-droit, devant-droit, devant-gauche
+    const corners = [[-X, -Z], [X, -Z], [X, Z], [-X, Z]] as const;
     this.arrows.forEach((a, d) => {
       const can = sel !== null && !this.anim && !this.solved && slide(this.puzzle, this.s, sel, d as SlideDir) !== null;
       a.mesh.visible = a.pick.visible = can;
       if (!can) return;
-      const at = this.posOf(this.s.pos[sel]!, this.c * 0.18);
+      const center = this.posOf(this.s.pos[sel]!);
+      const at = center.clone().setY(this.c * 0.18);
       at.x += DX[d] * this.c * 0.62;
       at.z += DY[d] * this.c * 0.62;
       a.mesh.position.copy(at);
-      a.pick.position.copy(at);
+      // nord : les deux coins du fond ; est : ceux de droite ; sud : ceux de devant ; ouest : de gauche
+      const [p, q] = [corners[d]!, corners[(d + 1) % 4]!];
+      const pos = a.pick.geometry.attributes.position as THREE.BufferAttribute;
+      pos.setXYZ(0, center.x, 0.012, center.z);
+      pos.setXYZ(1, p[0], 0.012, p[1]);
+      pos.setXYZ(2, q[0], 0.012, q[1]);
+      pos.needsUpdate = true;
+      a.pick.geometry.computeBoundingSphere();
+      a.pick.geometry.computeBoundingBox();
+      // (pour viser la zone : le milieu du triangle)
+      a.pick.userData.aim = new THREE.Vector3((center.x + p[0] + q[0]) / 3, 0.012, (center.z + p[1] + q[1]) / 3);
     });
     // les flèches ne se visent que lorsqu'elles se voient
     for (const a of this.arrows) {
@@ -373,6 +410,31 @@ export class SlideView implements PuzzleView {
     const r = slide(this.puzzle, this.s, m.stone, m.dir);
     if (r && (!this.ghost || this.ghost.path.join() !== r.path.join())) this.showGhost(r.path);
     return this.hintK;
+  }
+
+  /** En visant une direction : la trace de la glissade, des points lumineux sur la glace. */
+  private showTrail(time: number): void {
+    const k = this.hovered;
+    const on = k !== null && k >= SLIDE_ARROW && k < SLIDE_ARROW + 4 && this.selected !== null && !this.anim && !this.solved;
+    const key = on ? `${k}|${this.selected}|${this.state.join(',')}` : '';
+    if (key !== this.trailKey) {
+      this.trailKey = key;
+      for (const d of this.trail) d.visible = false;
+      if (on) {
+        const r = slide(this.puzzle, this.s, this.selected!, (k! - SLIDE_ARROW) as SlideDir);
+        if (r) {
+          r.path.slice(1).forEach((cell, i) => {
+            const dot = this.trail[i];
+            if (!dot) return;
+            dot.position.copy(this.posOf(cell, 0.006));
+            dot.visible = true;
+          });
+          // tombée à l'eau : la trace finit en rouge
+          this.trailMat.color.set(r.fell ? '#ff8a7a' : '#bff3ff');
+        }
+      }
+    }
+    if (on) this.trailMat.opacity = 0.45 + 0.3 * Math.sin(time * 5);
   }
 
   /** La pierre fantôme : la glissade à faire, en boucle. */
@@ -550,6 +612,7 @@ export class SlideView implements PuzzleView {
       const k = SLIDE_ARROW + d;
       a.mat.emissiveIntensity = this.hovered === k ? 1.4 : this.hintK === k ? 0.6 + 0.8 * pulse(time) : 0.5;
     });
+    this.showTrail(time);
     if (this.hovered === SLIDE_RESET) this.resetMat.emissive.set('#6b5320');
     else if (this.hintK === SLIDE_RESET && !this.solved) this.resetMat.emissive.set('#2a8fb0').multiplyScalar(pulse(time));
     else this.resetMat.emissive.set('#000000');
