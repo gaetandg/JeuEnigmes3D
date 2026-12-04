@@ -147,7 +147,7 @@ describe('navigation — on peut marcher jusqu\'à chaque énigme', () => {
   });
 
   it('chaque billet du gardien (lore) et la pierre d\'envol au pied du phare', () => {
-    expect(NOTES.filter((n) => !['ciel', 'racines', 'bulle', 'observatoire'].includes(n.zone) && !reach(n.x, n.z)).map((n) => n.id)).toEqual([]);
+    expect(NOTES.filter((n) => !['ciel', 'racines', 'bulle', 'observatoire', 'givre'].includes(n.zone) && !reach(n.x, n.z)).map((n) => n.id)).toEqual([]);
     // la porte du phare (zone 8) et l'endroit où l'on ressort
     expect(reach(LIGHTHOUSE_DOOR.x, LIGHTHOUSE_DOOR.z)).toBe(true);
     expect(reach(DOOR_OUTSIDE.x, DOOR_OUTSIDE.z)).toBe(true);

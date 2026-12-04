@@ -451,7 +451,7 @@ export class Game {
     this.shards = new Shards(this.beacon.position, SECRET_IDS.length);
     this.scene.add(this.shards.group);
     // le récit : les billets du gardien, et la réponse de la mer à la fin
-    this.notes = new LoreNotes(NOTES.filter((n) => !['ciel', 'racines', 'bulle', 'observatoire'].includes(n.zone)), this.save.notes ?? []);
+    this.notes = new LoreNotes(NOTES.filter((n) => !['ciel', 'racines', 'bulle', 'observatoire', 'givre'].includes(n.zone)), this.save.notes ?? []);
     this.skyNotes = new LoreNotes(NOTES.filter((n) => n.zone === 'ciel'), this.save.notes ?? []);
     this.scene.add(this.skyNotes.group);
     // la suite : l'Île du Ciel, qui dort sous la mer jusqu'à la transformation
@@ -531,6 +531,8 @@ export class Game {
     this.scene.add(this.balloon.group);
     this.obsNotes = new LoreNotes(NOTES.filter((n) => n.zone === 'observatoire'), this.save.notes ?? []);
     this.scene.add(this.obsNotes.group);
+    this.givreNotes = new LoreNotes(NOTES.filter((n) => n.zone === 'givre'), this.save.notes ?? []);
+    this.scene.add(this.givreNotes.group);
     this.scene.add(this.notes.group);
     for (const n of NOTES) this.colliders.addCircle(n.x, n.z, 0.3);
     this.answer = new SeaAnswer();
@@ -1624,6 +1626,7 @@ export class Game {
     this.caveNotes.markRead(id);
     this.bubbleNotes.markRead(id);
     this.obsNotes.markRead(id);
+    this.givreNotes.markRead(id);
     this.audio.click();
     this.hud?.showNote(NOTES[i]!.text, `billet ${i + 1} sur ${NOTES.length}${first ? '' : ' · déjà lu'}`);
     this.noteAt = this.player.position.clone();
@@ -1705,9 +1708,9 @@ export class Game {
     const read = new Set(this.save.notes ?? []);
     const labels: Record<string, string> = {
       plage: 'sur la plage', jardin: 'dans le jardin', atelier: 'à l\'atelier', 'cloître': 'au cloître', phare: 'au pied du phare',
-      secret: 'quelque part, caché', ciel: 'sur l\'Île du Ciel', racines: 'dans la grotte', bulle: 'dans la Bulle', observatoire: 'à l\'Observatoire',
+      secret: 'quelque part, caché', ciel: 'sur l\'Île du Ciel', racines: 'dans la grotte', bulle: 'dans la Bulle', observatoire: 'à l\'Observatoire', givre: 'au Lac de Givre',
     };
-    const known = (z: string) => (z === 'ciel' ? !!this.save.sky : z === 'racines' ? !!this.save.deep : z === 'bulle' ? !!this.save.bubble : z === 'observatoire' ? !!this.save.observatory : true);
+    const known = (z: string) => (z === 'ciel' ? !!this.save.sky : z === 'racines' ? !!this.save.deep : z === 'bulle' ? !!this.save.bubble : z === 'observatoire' ? !!this.save.observatory : z === 'givre' ? !!this.save.givre : true);
     // les mots des fins vécues, d'abord (on ne les affiche plus à l'écran)
     const endings: Record<string, string> = {
       answer: 'fin : le phare se rallume', full: 'fin : les lanternes rentrent', final: 'fin : la dernière lettre', roots: 'fin : le phare sort de la colline',
@@ -1738,7 +1741,7 @@ export class Game {
 
   /** Vise un billet (tests). */
   aimAtNote(id: string): void {
-    const a = this.notes.anchor(id) ?? this.skyNotes.anchor(id) ?? this.caveNotes.anchor(id) ?? this.bubbleNotes.anchor(id) ?? this.obsNotes.anchor(id);
+    const a = this.notes.anchor(id) ?? this.skyNotes.anchor(id) ?? this.caveNotes.anchor(id) ?? this.bubbleNotes.anchor(id) ?? this.obsNotes.anchor(id) ?? this.givreNotes.anchor(id);
     if (!a) throw new Error(`billet ${id} introuvable`);
     a.y += 0.25;
     const d = a.sub(this.player.position);
@@ -1777,6 +1780,7 @@ export class Game {
   toggleMute: () => void = () => undefined;
   observatory!: Observatory;
   obsNotes!: LoreNotes;
+  givreNotes!: LoreNotes;
   private setLighthouseDoor: (k: number) => void = () => undefined;
   /** la porte du phare : 0 fermée, 1 ouverte (elle s'ouvre quand la Bulle a répondu) */
   private doorOpen = 0;
@@ -2676,12 +2680,12 @@ export class Game {
       ? this.raycaster.intersectObjects(candidates, false).find((h) => h.distance <= (h.object.userData.panel as PuzzleView).reach)
       : undefined;
     // un billet du gardien, plus proche qu'une pièce d'énigme ?
-    const notePicks = [...this.notes.pickables, ...(this.save.sky ? this.skyNotes.pickables : []), ...(this.save.deep ? this.caveNotes.pickables : []), ...(this.save.bubble ? this.bubbleNotes.pickables : []), ...(this.save.observatory ? this.obsNotes.pickables : [])];
+    const notePicks = [...this.notes.pickables, ...(this.save.sky ? this.skyNotes.pickables : []), ...(this.save.deep ? this.caveNotes.pickables : []), ...(this.save.bubble ? this.bubbleNotes.pickables : []), ...(this.save.observatory ? this.obsNotes.pickables : []), ...(this.save.givre ? this.givreNotes.pickables : [])];
     const noteHit = this.raycaster.intersectObjects(notePicks, false)[0];
     const note = noteHit && noteHit.distance <= NOTE_REACH && (!hit || noteHit.distance < hit.distance) ? (noteHit.object.userData.note as string) : null;
     if (note !== this.hoveredNote) {
       this.hoveredNote = note;
-      for (const n of [this.notes, this.skyNotes, this.caveNotes, this.bubbleNotes, this.obsNotes]) n.setHover(note);
+      for (const n of [this.notes, this.skyNotes, this.caveNotes, this.bubbleNotes, this.obsNotes, this.givreNotes]) n.setHover(note);
     }
     // la barque du 100 %, au bord de l'eau
     const boatHit = this.boat.waiting && !this.busy ? this.raycaster.intersectObject(this.boat.pick, false)[0] : undefined;
@@ -2823,6 +2827,7 @@ export class Game {
     this.givre.update(this.time, dt, this.camera.position, THREE.MathUtils.clamp((this.day - 3.6) / 1.4, 0, 1));
     this.observatory.update(this.time);
     this.obsNotes.update(this.time);
+    this.givreNotes.update(this.time);
     this.echo.update(dt, this.time);
     this.bubble.setOpen(this.bubbleOpen);
     this.bubble.update(this.time);

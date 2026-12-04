@@ -10,7 +10,7 @@
 export interface LoreNote {
   id: string;
   /** zone où on le trouve (pour le carnet) */
-  zone: 'plage' | 'jardin' | 'atelier' | 'cloître' | 'phare' | 'secret' | 'ciel' | 'racines' | 'bulle' | 'observatoire';
+  zone: 'plage' | 'jardin' | 'atelier' | 'cloître' | 'phare' | 'secret' | 'ciel' | 'racines' | 'bulle' | 'observatoire' | 'givre';
   x: number;
   z: number;
   text: string;
@@ -112,6 +112,23 @@ export const NOTES: LoreNote[] = [
   {
     id: 'grand', zone: 'observatoire', x: 10.33, z: -427.64,
     text: "Au grand mobile, j'ai pendu tout ce qui compte : le phare, le ciel, les racines, la mer. Il penche depuis que tu es parti. S'il tient droit un jour, ce sera grâce à toi.",
+  },
+  {
+    id: 'lunette', zone: 'observatoire', x: 7.5, z: -436.5,
+    text: "Par la lunette, tout au nord, une île blanche. J'y allais en montgolfière de papier, depuis la galerie. Elle t'attend là-haut, gonflée de tout ce qu'on n'a plus besoin de porter.",
+  },
+  // le Lac de Givre, l'île de neige au nord
+  {
+    id: 'ponton', zone: 'givre', x: 46, z: -612,
+    text: "Je venais ici l'hiver, quand le phare n'avait plus besoin de moi. Le lac garde tout : les pierres, les pas, même la lumière. Rien ne s'y perd, tout y glisse.",
+  },
+  {
+    id: 'glisse', zone: 'givre', x: 9.5, z: -645.4,
+    text: "Sur la glace, on ne choisit pas où l'on s'arrête : seulement d'où l'on part, et contre quoi l'on butera. Il m'a fallu des années pour aimer ça.",
+  },
+  {
+    id: 'chant', zone: 'givre', x: 40, z: -670,
+    text: "Sous la glace, quelque chose chante quand l'or trouve sa place. Je ne l'ai entendu qu'une fois. Si tu l'entends, pense à moi : j'étais là, de l'autre côté.",
   },
   {
     id: 'remonter', zone: 'racines', x: -341, z: -1,
