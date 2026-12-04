@@ -52,6 +52,8 @@ export function exposeDebugApi(game: Game): void {
       game.player.move.right = 0;
     },
     info: () => game.renderer.info.render,
+    /** le démarrage : durée de la précompilation des shaders, nombre de programmes */
+    boot: () => ({ compileMs: game.compileMs, programs: game.renderer.info.programs?.length ?? 0 }),
     camera: (px: number, py: number, pz: number, tx: number, ty: number, tz: number) => {
       game.cameraOverride = { pos: new THREE.Vector3(px, py, pz), target: new THREE.Vector3(tx, ty, tz) };
     },

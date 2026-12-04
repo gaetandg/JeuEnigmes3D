@@ -562,3 +562,12 @@ test('la fin du Grand Lac : le lac chante, l’aurore s’allume, et l’on repr
   expect(Math.hypot(p.x - 40, p.z + 626)).toBeLessThan(2);
   expect(errors).toEqual([]);
 });
+
+test('au démarrage, un voile animé tout de suite, qui s’efface une fois le monde dessiné', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('./?debug', { waitUntil: 'commit' });
+  await expect(page.locator('#splash')).toHaveCount(1, { timeout: 10_000 });
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
+  await expect(page.locator('#splash')).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.locator('[data-action="start"]')).toBeVisible();
+});

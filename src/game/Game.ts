@@ -2743,10 +2743,23 @@ export class Game {
     this.renderer.setSize(w, h);
   }
 
-  start(): void {
+  /**
+   * Démarre la boucle. Avant, les shaders de tout le monde (toutes les îles) se compilent en
+   * parallèle, sans geler la page, pendant que le voile du démarrage s'anime : plus d'à-coup à la
+   * première image, ni en arrivant dans une nouvelle zone. Au plus quelques secondes : au-delà,
+   * on démarre quand même (le reste se compilera en chemin).
+   */
+  async start(): Promise<void> {
     this.running = true;
+    if (!this.opts.test && this.renderer.extensions.has('KHR_parallel_shader_compile')) {
+      const t0 = performance.now();
+      await Promise.race([this.renderer.compileAsync(this.scene, this.camera), new Promise((r) => setTimeout(r, 5000))]).catch(() => undefined);
+      this.compileMs = Math.round(performance.now() - t0);
+    }
     this.renderer.setAnimationLoop(() => this.frame());
   }
+  /** durée de la précompilation des shaders (diagnostic) */
+  compileMs = 0;
 
   private frame(): void {
     this.timer.update();

@@ -5,8 +5,34 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Lueur</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><polygon points='16,2 28,16 16,30 4,16' fill='%23ffd166'/></svg>" />
+    <style>
+      /* le voile du démarrage : tout de suite là, pendant que le monde se construit */
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: grid;
+        place-items: center;
+        background: linear-gradient(180deg, #7fb0d8 0%, #d9c3a5 70%, #f2d6ae 100%);
+        pointer-events: none;
+        transition: opacity 0.9s ease;
+      }
+      #splash.done { opacity: 0; }
+      #splash i {
+        width: 26px;
+        height: 26px;
+        background: #ffd166;
+        box-shadow: 0 0 36px 14px rgba(255, 209, 102, 0.55);
+        animation: lueur 1.8s ease-in-out infinite;
+      }
+      @keyframes lueur {
+        0%, 100% { opacity: 0.45; transform: rotate(45deg) scale(0.8); }
+        50% { opacity: 1; transform: rotate(45deg) scale(1.1); }
+      }
+    </style>
   </head>
   <body>
+    <div id="splash" aria-hidden="true"><i></i></div>
     <canvas id="scene"></canvas>
     <div id="ui"></div>
     <script type="module" src="/src/main.ts"></script>
