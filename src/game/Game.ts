@@ -773,7 +773,7 @@ export class Game {
     const k = this.caveMix;
     const fog = this.scene.fog as THREE.Fog;
     fog.near = 90 + (14 - 90) * k;
-    fog.far = this.fogFar + (80 - this.fogFar) * k;
+    fog.far = this.scope ? 2400 : this.fogFar + (80 - this.fogFar) * k;
     this.caveLight.intensity = 160 * k;
     this.caveLight.visible = k > 0;
     // sous terre, on ne dessine que la grotte : l'île est loin (au-delà de la vue courte), la mer, le
@@ -975,7 +975,7 @@ export class Game {
 
   /** une séquence est en cours (le joueur ne marche pas, pas de menu pause) */
   get busy(): boolean {
-    return !!(this.cinematic || this.rise || this.lift || this.finale || this.bascule || this.passage || this.rootsEnd || this.appel || this.dive || this.ecluse || this.depart || this.obsEnd || this.flight);
+    return !!(this.cinematic || this.rise || this.lift || this.finale || this.bascule || this.passage || this.rootsEnd || this.appel || this.dive || this.ecluse || this.depart || this.obsEnd || this.flight || this.scope);
   }
 
   /** La transformation : la terre tremble, l'île monte de la mer jusqu'au ciel, le pont s'allume. */
@@ -1822,10 +1822,19 @@ export class Game {
   private checkObsPassage(): void {
     if (this.busy) return;
     const p = this.player.position;
-    const go = (dest: 'obs-out' | 'gallery' | 'gallery-in') => {
-      this.passage = { t: 0, down: false, moved: false, dest };
-      this.audio.power();
-      this.hud?.fade(1, 700);
+    // les portes de l'Observatoire : on passe, comme par une porte (sans fondu au noir)
+    const go = (dest: 'obs' | 'obs-out' | 'gallery' | 'gallery-in') => {
+      this.audio.click();
+      if (dest === 'obs') {
+        this.player.place(OBS_ARRIVAL.x, OBS_ARRIVAL.z, OBS_ARRIVAL.yaw, 0.08);
+        if (!this.save.observatory) {
+          this.save.observatory = true;
+          this.refreshJournal();
+        }
+      } else if (dest === 'obs-out') this.player.place(DOOR_OUTSIDE.x, DOOR_OUTSIDE.z, DOOR_OUTSIDE.yaw, 0);
+      else if (dest === 'gallery') this.player.place(GALLERY_ARRIVAL.x, GALLERY_ARRIVAL.z, GALLERY_ARRIVAL.yaw, 0);
+      else this.player.place(OBS_BALCONY_IN.x, OBS_BALCONY_IN.z, OBS_BALCONY_IN.yaw, 0);
+      this.updateObsView();
     };
     if (this.inObs(p)) {
       if (Math.hypot(p.x - OBS_EXIT.x, p.z - OBS_EXIT.z) < 1.1) go('obs-out');
@@ -1838,11 +1847,7 @@ export class Game {
       go('gallery-in');
       return;
     }
-    if (this.doorOpen > 0.9 && Math.hypot(p.x - LIGHTHOUSE_DOOR.x, p.z - LIGHTHOUSE_DOOR.z) < 1.4) {
-      this.passage = { t: 0, down: false, moved: false, dest: 'obs' };
-      this.audio.power();
-      this.hud?.fade(1, 700);
-    }
+    if (this.doorOpen > 0.9 && Math.hypot(p.x - LIGHTHOUSE_DOOR.x, p.z - LIGHTHOUSE_DOOR.z) < 1.4) go('obs');
   }
 
   /** Le Grand Mobile tient droit : la salle s'embrase, le mobile tourne, on lève les yeux. */
@@ -1899,6 +1904,44 @@ export class Game {
     // on reprend sur la galerie, face à la montgolfière : on part quand on veut
     this.player.place(GALLERY_BACK.x, GALLERY_BACK.z, GALLERY_BACK.yaw, 0.12);
     this.persist();
+  }
+
+  // ── la lunette de l'Observatoire ────────────────────────────────────────
+  /** on regarde dans la lunette : au loin, l'île de givre */
+  scope: { t: number; fov: number } | null = null;
+  hoveredScope = false;
+
+  startScope(): void {
+    if (this.busy) return;
+    this.scope = { t: 0, fov: this.camera.fov };
+    this.hoveredScope = false;
+    this.audio.click();
+    this.camera.fov = 9;
+    this.camera.updateProjectionMatrix();
+    this.hud?.setScope(true);
+    this.applyDay();
+  }
+
+  private updateScope(dt: number): void {
+    const s = this.scope!;
+    s.t += dt;
+    // depuis le sommet du phare (au-dessus de la montgolfière amarrée), le regard porte loin au
+    // nord, et dérive à peine
+    const eye = new THREE.Vector3(LIGHTHOUSE.x + 1.5, galleryY() + 9.5, LIGHTHOUSE.z - 3);
+    const target = new THREE.Vector3(GIVRE.x + Math.sin(s.t * 0.25) * 6, 3 + Math.sin(s.t * 0.4) * 1.5, GIVRE.z);
+    this.cameraOverride = { pos: eye, target };
+    const m = this.player.move;
+    if (s.t > 10 || (s.t > 0.4 && (m.forward !== 0 || m.right !== 0))) this.endScope();
+  }
+
+  endScope(): void {
+    if (!this.scope) return;
+    this.camera.fov = this.scope.fov;
+    this.camera.updateProjectionMatrix();
+    this.scope = null;
+    this.cameraOverride = null;
+    this.hud?.setScope(false);
+    this.applyDay();
   }
 
   // ── le Lac de Givre ─────────────────────────────────────────────────────
@@ -2486,6 +2529,14 @@ export class Game {
       this.startFlight();
       return;
     }
+    if (this.scope) {
+      this.endScope();
+      return;
+    }
+    if (this.hoveredScope) {
+      this.startScope();
+      return;
+    }
     if (this.hoveredEcho) {
       this.audio.click();
       this.echo.press(this.hoveredEcho);
@@ -2556,6 +2607,9 @@ export class Game {
       this.hoveredBoat = boat;
       this.boat.setHover(boat);
     }
+    // la lunette de l'Observatoire
+    const scopeHit = !this.busy && this.inObs(this.player.position) && !boat ? this.raycaster.intersectObject(this.observatory.scopePick, false)[0] : undefined;
+    this.hoveredScope = !!scopeHit && scopeHit.distance <= 3.5 && !note && (!hit || scopeHit.distance < hit.distance);
     // la montgolfière (à la galerie du phare, ou sur l'île de givre)
     const balloonHit = this.balloon.group.visible && !this.busy && !boat ? this.raycaster.intersectObject(this.balloon.pick, false)[0] : undefined;
     const balloon = !!balloonHit && balloonHit.distance <= BALLOON_REACH && !note && (!hit || balloonHit.distance < hit.distance);
@@ -2574,13 +2628,13 @@ export class Game {
       this.hoveredEcho = echoBtn;
       this.echo.world.hoverButton(echoBtn);
     }
-    const next = hit && !note && !boat && !echoBtn && !this.hoveredBalloon ? { panel: hit.object.userData.panel as PuzzleView, k: hit.object.userData.k as number } : null;
+    const next = hit && !note && !boat && !echoBtn && !this.hoveredBalloon && !this.hoveredScope ? { panel: hit.object.userData.panel as PuzzleView, k: hit.object.userData.k as number } : null;
     if (this.hovered && (!next || next.panel !== this.hovered.panel || next.k !== this.hovered.k)) {
       this.hovered.panel.setHover(null);
     }
     this.hovered = next;
     if (next) next.panel.setHover(next.k);
-    this.hud?.setCrosshairActive(!!next || !!note || boat || !!echoBtn || this.hoveredBalloon);
+    this.hud?.setCrosshairActive(!!next || !!note || boat || !!echoBtn || this.hoveredBalloon || this.hoveredScope);
     // la carte d'un billet se range quand on s'éloigne
     if (this.noteAt && this.hud?.noteOpen && this.noteAt.distanceTo(this.player.position) > 3) {
       this.hud.closeNote();
@@ -2670,6 +2724,7 @@ export class Game {
     if (this.obsEnd) this.updateObsEnd(dt);
     if (this.depart) this.updateDepart(dt);
     if (this.flight) this.updateFlight(dt);
+    if (this.scope) this.updateScope(dt);
     this.updateFinish();
     this.boat.update(this.time, this.camera.position);
     this.checkLift();
@@ -3119,6 +3174,7 @@ export class Game {
       if (this.obsEnd) this.updateObsEnd(0.05);
       if (this.depart) this.updateDepart(0.05);
       if (this.flight) this.updateFlight(0.05);
+      if (this.scope) this.updateScope(0.05);
       this.updateFinish();
       this.updateBalloon(this.time);
       this.checkLift();

@@ -405,11 +405,14 @@ export const OBS_BALCONY_IN = { x: OBS.x, z: OBS.z - 8.4, yaw: Math.PI };
  * du pied du phare.
  */
 export const GALLERY = { rIn: 2.35, rOut: 4.05, floor: 27.65 };
-/** sa porte, sur la face sud de la lanterne (la même face que la porte du bas) */
-const GALLERY_A = Math.PI / 8;
+/**
+ * sa porte, sur la face nord de la lanterne : on sort de la porte-fenêtre (au nord de la salle)
+ * en marchant vers le nord, on arrive devant elle, toujours tourné vers le nord (comme une porte)
+ */
+const GALLERY_A = (7 * Math.PI) / 8;
 export const GALLERY_DOOR = { a: GALLERY_A, x: LIGHTHOUSE.x + Math.sin(GALLERY_A) * 2.55, z: LIGHTHOUSE.z + Math.cos(GALLERY_A) * 2.55 };
-/** en sortant sur la galerie : près de la rambarde, face à l'île (au sud) */
-export const GALLERY_ARRIVAL = { x: LIGHTHOUSE.x + Math.sin(GALLERY_A + 0.45) * 3.55, z: LIGHTHOUSE.z + Math.cos(GALLERY_A + 0.45) * 3.55, yaw: Math.PI };
+/** en sortant sur la galerie : devant la porte, un pas plus loin, face au nord (la montgolfière) */
+export const GALLERY_ARRIVAL = { x: LIGHTHOUSE.x + Math.sin(GALLERY_A) * 3.45, z: LIGHTHOUSE.z + Math.cos(GALLERY_A) * 3.45, yaw: GALLERY_A + Math.PI };
 export const MOBILE_PANELS: PanelSpot[] = Array.from({ length: 6 }, (_, i) => {
   // de l'arrivée (sud), dans le sens des aiguilles d'une montre ; la place du sud reste libre
   const a = Math.PI / 2 + ((i + 1) * Math.PI * 2) / 7;

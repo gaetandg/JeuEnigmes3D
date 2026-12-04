@@ -118,6 +118,10 @@ export function exposeDebugApi(game: Game): void {
     /** la montgolfière : visible, où elle attend, en vol, survolée ; partir */
     balloon: () => ({ visible: game.balloon.group.visible, at: game.balloonAt, flying: !!game.flight, hovered: game.hoveredBalloon, givre: !!game.save.givre, y: game.balloon.group.position.y }),
     startFlight: () => game.startFlight(),
+    /** la lunette : y regarder, en sortir, savoir si l'on y est */
+    startScope: () => game.startScope(),
+    endScope: () => game.endScope(),
+    scope: () => !!game.scope,
     aimBalloon: () => game.aimAtBalloon(),
     /** la musique : réglage, lieu, morceau entendu, silence entre deux passages, musique générée */
     music: () => game.audio.musicState(),

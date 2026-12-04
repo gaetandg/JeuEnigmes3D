@@ -133,6 +133,8 @@ export interface Observatory {
   setGlow(k: number): void;
   /** la montgolfière attend : la porte-fenêtre de la galerie palpite */
   setBalconyCall(on: boolean): void;
+  /** la lunette (à viser, pour y regarder) */
+  scopePick: THREE.Mesh;
 }
 
 /**
@@ -223,6 +225,10 @@ export function buildObservatory(colliders: Colliders): Observatory {
   const scope = buildTelescope(brass);
   scope.position.set(tx, y, tz);
   g.add(scope);
+  const scopePick = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.8, 1.3), new THREE.MeshBasicMaterial({ visible: false }));
+  scopePick.position.set(tx, y + 1.5, tz);
+  scopePick.userData = { scope: true };
+  g.add(scopePick);
   colliders.addCircle(tx, tz, 0.7);
   // la porte de sortie : une arche sombre dans le mur, une pierre claire devant
   const ea = Math.atan2(OBS_EXIT.x - OBS.x, OBS_EXIT.z - OBS.z);
@@ -270,6 +276,7 @@ export function buildObservatory(colliders: Colliders): Observatory {
 
   return {
     group: g,
+    scopePick,
     update(time) {
       exitGlow.opacity = 0.16 + 0.07 * Math.sin(time * 1.4);
       // la porte-fenêtre : un appel doux, tant que la montgolfière attend son premier voyage

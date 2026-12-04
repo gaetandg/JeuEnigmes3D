@@ -953,6 +953,15 @@ test("l'Observatoire : la porte du phare s'ouvre après la Bulle, les mobiles se
     window.__game.advance(0.5);
   });
   await page.screenshot({ path: 'test-results/grand-mobile.png' });
+  // la lunette : on y regarde, l'île de givre au loin ; on en sort en bougeant, ou tout seul
+  await page.evaluate(() => {
+    window.__game.startScope();
+    window.__game.advance(1);
+  });
+  expect(await page.evaluate(() => window.__game.scope())).toBe(true);
+  await page.screenshot({ path: 'test-results/lunette.png' });
+  await page.evaluate(() => window.__game.advance(11));
+  expect(await page.evaluate(() => window.__game.scope())).toBe(false);
   // la porte-fenêtre du nord : dehors, sur la galerie du phare, toute l'île d'en haut
   await page.evaluate(() => {
     window.__game.teleport(0, -430 - 10.6, 0, 0);
@@ -973,7 +982,7 @@ test("l'Observatoire : la porte du phare s'ouvre après la Bulle, les mobiles se
   expect(round.y).toBeGreaterThan(50);
   // la porte de la lanterne ramène dans la salle, devant la porte-fenêtre
   await page.evaluate(() => {
-    window.__game.teleport(Math.sin(Math.PI / 8) * 2.55, -112 + Math.cos(Math.PI / 8) * 2.55, 0, 0);
+    window.__game.teleport(Math.sin((7 * Math.PI) / 8) * 2.55, -112 + Math.cos((7 * Math.PI) / 8) * 2.55, 0, 0);
     window.__game.advance(0.1);
     window.__game.advance(2);
   });

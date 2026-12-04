@@ -349,3 +349,25 @@ input[type='checkbox'] { width: 20px; height: 20px; accent-color: var(--accent);
 @media (prefers-reduced-motion: reduce) {
   .help-lamp .lamp-key, .help-lamp .lamp-flame, .help-lamp.touch::after { animation: none; }
 }
+
+/* la lunette : un oculaire rond, le reste dans le noir */
+.scope-view {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, transparent 0, transparent 34vmin, rgba(8, 6, 4, 0.9) 35vmin, #050403 37vmin);
+  animation: scope-in 0.4s ease-out;
+}
+.scope-view[hidden] { display: none; }
+.scope-view::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 70vmin;
+  height: 70vmin;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  box-shadow: inset 0 0 6vmin rgba(0, 0, 0, 0.75), 0 0 0 0.6vmin rgba(201, 164, 92, 0.6);
+}
+@keyframes scope-in { from { opacity: 0; } }
