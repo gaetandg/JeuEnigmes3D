@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ZONE8, ZONE8_GRAND } from '../../src/puzzles/zone8.ts';
+import { ZONE9 } from '../../src/puzzles/zone9.ts';
+import { isSolved as slideSolved, parseSlide, solveSlide, startSlide } from '../../src/core/slide/index.ts';
 import { fitsSideBySide, isSolved as mobileSolved, parseMobile, solveMobile } from '../../src/core/mobile/index.ts';
 import { analyze, initialState, parsePuzzle, simulate } from '../../src/core/light/index.ts';
 import { ZONE1, ZONE1_TOWERS } from '../../src/puzzles/zone1.ts';
@@ -196,5 +198,21 @@ describe('zone 8 — les Mobiles, validés par le solveur', () => {
   it('de plus en plus de pierres', () => {
     const n = all.map((d) => d.stones.length);
     for (let i = 1; i < n.length; i++) expect(n[i]).toBeGreaterThanOrEqual(n[i - 1]!);
+  });
+});
+
+describe('zone 9 — validation des énigmes de glissade par le solveur', () => {
+  it('les identifiants sont uniques', () => {
+    expect(new Set(ZONE9.map((p) => p.id)).size).toBe(ZONE9.length);
+  });
+  for (const def of ZONE9) {
+    it(`${def.id} : non résolue au départ, soluble en exactement ${def.moves} gestes`, () => {
+      const p = parseSlide(def);
+      expect(slideSolved(p, startSlide(p))).toBe(false);
+      expect(solveSlide(p).minMoves).toBe(def.moves);
+    });
+  }
+  it('la difficulté monte dans l\'ensemble', () => {
+    expect(ZONE9[0]!.moves).toBeLessThan(ZONE9[ZONE9.length - 1]!.moves);
   });
 });
