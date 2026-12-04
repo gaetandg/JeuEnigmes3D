@@ -15,14 +15,39 @@ export function distToSegment(px: number, pz: number, ax: number, az: number, bx
 }
 
 /** Distance au chemin le plus proche. */
-export function distToPath(x: number, z: number): number {
-  let d = Infinity;
-  for (const path of PATHS) {
-    for (let i = 0; i < path.length - 1; i++) {
-      const [ax, az] = path[i]!;
-      const [bx, bz] = path[i + 1]!;
-      d = Math.min(d, distToSegment(x, z, ax, az, bx, bz));
+/**
+ * Les chemins, rangés par cases de 8 m : chaque case connaît les tronçons à moins de PATH_NEAR
+ * d'elle. La distance est exacte en deçà de PATH_NEAR (au-delà, on n'a besoin que de savoir que
+ * c'est loin) : le terrain la demande des centaines de milliers de fois au démarrage.
+ */
+const PATH_NEAR = 12;
+const PATH_CELL = 8;
+const PATH_SEGS: [number, number, number, number][] = PATHS.flatMap((path) => path.slice(0, -1).map((a, i) => [a[0], a[1], path[i + 1]![0], path[i + 1]![1]] as [number, number, number, number]));
+const PATH_GRID = new Map<number, number[]>();
+const pathKey = (cx: number, cz: number) => (cx + 4096) * 8192 + (cz + 4096);
+PATH_SEGS.forEach(([ax, az, bx, bz], s) => {
+  const x0 = Math.floor((Math.min(ax, bx) - PATH_NEAR) / PATH_CELL);
+  const x1 = Math.floor((Math.max(ax, bx) + PATH_NEAR) / PATH_CELL);
+  const z0 = Math.floor((Math.min(az, bz) - PATH_NEAR) / PATH_CELL);
+  const z1 = Math.floor((Math.max(az, bz) + PATH_NEAR) / PATH_CELL);
+  for (let cx = x0; cx <= x1; cx++) {
+    for (let cz = z0; cz <= z1; cz++) {
+      const k = pathKey(cx, cz);
+      const list = PATH_GRID.get(k);
+      if (list) list.push(s);
+      else PATH_GRID.set(k, [s]);
     }
+  }
+});
+
+/** Distance au chemin le plus proche (exacte jusqu'à PATH_NEAR ; au-delà, au moins PATH_NEAR). */
+export function distToPath(x: number, z: number): number {
+  const list = PATH_GRID.get(pathKey(Math.floor(x / PATH_CELL), Math.floor(z / PATH_CELL)));
+  if (!list) return Infinity;
+  let d = Infinity;
+  for (const s of list) {
+    const g = PATH_SEGS[s]!;
+    d = Math.min(d, distToSegment(x, z, g[0], g[1], g[2], g[3]));
   }
   return d;
 }
