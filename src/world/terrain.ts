@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Perlin2D, clamp, lerp, smoothstep } from './noise.ts';
-import { ATELIER, BUBBLE, CAVE, ECHO, FLATS, GARDEN, GARDEN_Y, LIGHTHOUSE, OBS, PATHS, PHARE, PLATEAUS, PLAZA, SKY, caveEdge, skyEdge, GALLERY } from './layout.ts';
+import { ATELIER, BUBBLE, CAVE, ECHO, FLATS, GARDEN, GARDEN_Y, LIGHTHOUSE, OBS, PATHS, PHARE, PLATEAUS, PLAZA, SKY, caveEdge, skyEdge, GALLERY, GIVRE, givreEdge } from './layout.ts';
 
 const noise = new Perlin2D(7);
 const ISLAND_CENTER = { x: 0, z: -15 };
@@ -103,7 +103,7 @@ export function inBubble(x: number, z: number): boolean {
   return Math.hypot(x - BUBBLE.x, z - BUBBLE.z) < BUBBLE.r - 1.2;
 }
 
-export type Surface = 'grass' | 'sand' | 'path' | 'stone' | 'water';
+export type Surface = 'grass' | 'sand' | 'path' | 'stone' | 'water' | 'snow' | 'ice';
 
 /**
  * Ce qu'on a sous les pieds, pour le bruit des pas (même logique que les couleurs du terrain) :
@@ -113,6 +113,8 @@ export type Surface = 'grass' | 'sand' | 'path' | 'stone' | 'water';
 export function surfaceAt(x: number, z: number): Surface {
   if (inCave(x, z) || inEcho(x, z) || inObservatory(x, z)) return 'stone';
   if (inBubble(x, z)) return 'sand';
+  const dg = Math.hypot(x - GIVRE.x, z - GIVRE.z);
+  if (dg < GIVRE.r + 12) return dg < GIVRE.lake ? 'ice' : 'snow';
   const h = heightAt(x, z);
   if (h < 0.2) return 'water';
   if (Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + 0.5 || Math.hypot(x - ATELIER.x, z - ATELIER.z) < ATELIER.r - 2) return 'stone';
@@ -172,6 +174,9 @@ function groundHeight(x: number, z: number): number {
   if (db < BUBBLE.r + 4) return BUBBLE.y + noise.noise(x * 0.12, z * 0.12) * 0.25 * smoothstep(6, 12, db) - Math.max(0, db - BUBBLE.r) * 0.3;
   // l'Observatoire : un plancher, tout plat
   if (Math.hypot(x - OBS.x, z - OBS.z) < OBS.r + 3) return OBS.y;
+  // le Lac de Givre : un lac gelé au milieu, une rive de neige, des falaises sur la mer
+  const dg = Math.hypot(x - GIVRE.x, z - GIVRE.z);
+  if (dg < GIVRE.r + 12) return givreHeight(x, z, dg);
   // la Grotte des Échos : un sol de pierre presque plat
   const de = Math.hypot(x - ECHO.x, z - ECHO.z);
   if (de < ECHO.r + 3) return ECHO.y + noise.noise(x * 0.15, z * 0.15) * 0.12 * smoothstep(ECHO.r - 4, ECHO.r - 1, de);
@@ -196,6 +201,19 @@ function groundHeight(x: number, z: number): number {
 }
 
 /** Sol de l'Île du Ciel : une place plate au centre (le Grand Plateau), de douces ondulations autour. */
+/** le relief du Lac de Givre : le lac plat, la rive qui monte, quelques bosses, la falaise */
+export function givreHeight(x: number, z: number, d: number): number {
+  const lakeY = GIVRE.y - 0.35;
+  if (d < GIVRE.lake) return lakeY;
+  const edge = givreEdge(Math.atan2(z - GIVRE.z, x - GIVRE.x));
+  const bumps = noise.noise(x * 0.07, z * 0.07) * 1.6 + Math.max(0, noise.noise(x * 0.03 + 5, z * 0.03) * 4);
+  const shore = smoothstep(GIVRE.lake, GIVRE.lake + 3, d);
+  const land = GIVRE.y + bumps * smoothstep(GIVRE.lake + 4, GIVRE.lake + 12, d);
+  const h = lakeY + (land - lakeY) * shore;
+  // la falaise : on tombe dans la mer
+  return h - smoothstep(edge - 5, edge, d) * (h + 2.5);
+}
+
 function skyHeight(x: number, z: number, ds: number): number {
   const wave = noise.noise(x * 0.07, z * 0.07) * 0.6 + noise.noise(x * 0.2, z * 0.2) * 0.12;
   return SKY.y + wave * smoothstep(11, 16, ds);

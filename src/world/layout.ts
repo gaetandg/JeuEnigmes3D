@@ -424,3 +424,34 @@ export const MOBILE_PANELS: PanelSpot[] = Array.from({ length: 6 }, (_, i) => {
 });
 /** le Grand Mobile pend du sommet du dôme, au milieu de la salle */
 export const GRAND_MOBILE = { id: 'grand-mobile', x: OBS.x, z: OBS.z, yaw: 0, requires: endReq(seq('m', 6)) };
+
+// ── Zone 9 : le Lac de Givre ──────────────────────────────────────────────
+/**
+ * Une île gelée loin au nord, au-delà du phare (la brume la cache ; la lunette la montre). Un lac
+ * gelé au milieu (`lake` : son rayon), une rive de neige ; `y` : le niveau de la neige.
+ */
+export const GIVRE = { x: 40, z: -640, r: 46, lake: 19, y: 1.8 };
+/** le bord (irrégulier) de l'île, selon l'angle */
+export function givreEdge(a: number): number {
+  return GIVRE.r + 3.5 * Math.sin(3 * a + 0.7) + 2.2 * Math.sin(5 * a + 2.1);
+}
+/** les tables de glisse, sur la rive, tout autour du lac (la place du sud reste libre : l'arrivée) */
+export const FROST_PANELS: PanelSpot[] = Array.from({ length: 8 }, (_, i) => {
+  const a = Math.PI / 2 + ((i + 1) * Math.PI * 2) / 9;
+  const r = GIVRE.lake + 6;
+  return {
+    id: `g${i + 1}`,
+    x: GIVRE.x + Math.cos(a) * r,
+    z: GIVRE.z + Math.sin(a) * r,
+    yaw: Math.atan2(Math.cos(a), Math.sin(a)),
+    requires: chainReq(seq('g', 8), i, ['grand-mobile']),
+  };
+});
+/** la montgolfière se pose au sud de l'île, sur un ponton de bois */
+export const GIVRE_LANDING = { x: GIVRE.x, z: GIVRE.z + 34 };
+/** en descendant de la nacelle : à côté, face au lac */
+export const GIVRE_ARRIVAL = { x: GIVRE.x + 3, z: GIVRE.z + 30.5, yaw: 0 };
+/** amarrée au phare : contre la rambarde nord de la galerie, la nacelle à hauteur du plancher */
+export const GALLERY_BALLOON = { x: LIGHTHOUSE.x, z: LIGHTHOUSE.z - 6.6 };
+/** en revenant : sur la galerie, face au nord (la montgolfière devant soi) */
+export const GALLERY_BACK = { x: LIGHTHOUSE.x - 1.2, z: LIGHTHOUSE.z - 3.4, yaw: 0 };

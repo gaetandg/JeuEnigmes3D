@@ -21,6 +21,9 @@ import { ZONE5, ZONE5_GRAND } from '../puzzles/zone5.ts';
 import { ZONE6, ZONE6_MERE } from '../puzzles/zone6.ts';
 import { ZONE7, ZONE7_GRANDE } from '../puzzles/zone7.ts';
 import { ZONE8, ZONE8_GRAND } from '../puzzles/zone8.ts';
+import { ZONE9 } from '../puzzles/zone9.ts';
+import { parseSlide, slide as slideMove, solveSlide } from '../core/slide/index.ts';
+import type { SlidePuzzleDef } from '../core/slide/index.ts';
 import { SECRET_FOLD, SECRET_LIGHT, SECRET_ROOTS, SECRET_SHADOW, SECRET_TILT } from '../puzzles/secrets.ts';
 
 /**
@@ -178,6 +181,22 @@ export function mobileSteps(def: MobilePuzzleDef): string[] {
   return out;
 }
 
+/** la glissade : quelle pierre, vers où ; la pierre dorée d'abord nommée « dorée » */
+export function slideSteps(def: SlidePuzzleDef): string[] {
+  const p = parseSlide(def);
+  const path = solveSlide(p).path;
+  if (!path) return ['(aucune solution trouvée)'];
+  const ARROW = ['↑', '→', '↓', '←'];
+  const W = p.width;
+  let s = { pos: p.start.slice(), broken: 0 };
+  return path.map((m, k) => {
+    const from = s.pos[m.stone]!;
+    s = slideMove(p, s, m.stone, m.dir)!.state;
+    const name = m.stone === 0 ? 'dorée' : `pierre ${'ABCD'[m.stone - 1]}`;
+    return `${k + 1}. ${name} (L${Math.floor(from / W) + 1}·C${(from % W) + 1}) ${ARROW[m.dir]}`;
+  });
+}
+
 const GRID = 'L = ligne (1 = au fond), C = colonne (1 = à gauche), vu de là où l\'on se tient.';
 
 /** Toutes les solutions, zone par zone (quelques secondes de calcul : à demander au besoin). */
@@ -226,6 +245,11 @@ export function allSolutions(): SolutionGroup[] {
       multiline: true,
       legend: 'Chaque barre, ses crochets de gauche à droite (| : son point d\'attache) : la pierre qui y pend (blanc 1 point, bleu 2, ocre 3, violet 4) ou rien ; * : pierre collée, déjà en place.',
       items: [...ZONE8.map((d) => item(d.id, d.id, mobileSteps(d))), item(ZONE8_GRAND.id, 'Grand Mobile', mobileSteps(ZONE8_GRAND))],
+    },
+    {
+      group: 'Zone 9 · Lac de Givre',
+      legend: `${GRID} Dans l'ordre : la pierre (la dorée, ou une autre désignée par sa case à ce moment-là) et sa flèche (↑ vers le fond, ↓ vers soi).`,
+      items: ZONE9.map((d) => item(d.id, d.id, slideSteps(d))),
     },
     {
       group: 'Éclats (secrets)',

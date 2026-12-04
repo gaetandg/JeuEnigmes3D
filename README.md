@@ -4,7 +4,7 @@ Une île silencieuse, des ruines de pierre blanche, un phare éteint. Des langag
 d'énigmes à comprendre **sans un seul mot** : la lumière, le pliage, les ombres… et d'autres,
 qu'on ne découvre qu'après avoir cru finir.
 
-**Le jeu est complet** : 8 zones, 86 énigmes (et 9 éclats secrets), cinq fins, et une récompense pour le 100 %.
+**Le jeu est complet** : 9 zones, 94 énigmes (et 9 éclats secrets), cinq fins, et une récompense pour le 100 %.
 
 | Zone | Langage | Contenu |
 |---|---|---|
@@ -15,7 +15,8 @@ qu'on ne découvre qu'après avoir cru finir.
 | L'Île du Ciel *(après la fin)* | Inclinaison | 8 plateaux à billes + le Grand Plateau, puis la vraie fin |
 | Les Racines du Phare *(après la vraie fin)* | Racines | 6 pupitres de tuiles à tourner + la Racine-mère |
 | La Bulle *(au fond de l'océan)* | Vases | 6 tables de tubes à verser + la Grande Écluse |
-| L'Observatoire *(en haut du phare)* | Équilibre | 6 mobiles à équilibrer + le Grand Mobile |
+| L'Observatoire *(en haut du phare)* | Équilibre | 6 mobiles à équilibrer + le Grand Mobile ; une galerie fait le tour du sommet du phare (toute l'île d'en haut) |
+| Le Lac de Givre *(en montgolfière, depuis la galerie)* | Glissade | 8 tables de glace : une pierre glisse jusqu'à buter ; déflecteurs, trous d'eau, glace fêlée (la grande énigme, à pied sur le lac, arrive) |
 
 Et **sept éclats** à trouver : des énigmes secrètes cachées hors des chemins, sans câble ni
 guide (un scintillement furtif trahit leur présence). Chaque éclat rejoint le phare ; les sept

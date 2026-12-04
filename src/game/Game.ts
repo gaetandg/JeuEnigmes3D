@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { parsePuzzle } from '../core/light/index.ts';
 import { ZONE1, ZONE1_TOWERS } from '../puzzles/zone1.ts';
-import { PLAZA, SECRETS, SECRET_PLAGE, SECRET_VOILE_CELL, ATELIER, CLOITRE, PHARE, CADRAN, FINAL_PANELS, SHADOW_PANELS, FOLD_PANELS, GATES, GRAND_PLI, LIGHTHOUSE, PANELS, START, TOWERS, standPoint, towerCell, SKY, SKY_PANELS, GRAND_PLATEAU, LIFT, SKY_LIFT, SKY_ARRIVAL, skyEdge, CAVE, CAVE_ARRIVAL, CAVE_LIFT, DEEP_LIFT, ROOT_PANELS, RACINE_MERE, reqIds, reqMet, BUBBLE, BUBBLE_ARRIVAL, BUBBLE_LIFT, BEACH_STONE, VASE_PANELS, GRANDE_ECLUSE, ECHO, ECHO_ARRIVAL, ECHO_EXIT, ECHO_MODULES, ECHO_MOUTH, ECHO_OUTSIDE, OBS, OBS_ARRIVAL, OBS_EXIT, OBS_BALCONY, OBS_BALCONY_IN, GALLERY_DOOR, GALLERY_ARRIVAL, MOBILE_PANELS, GRAND_MOBILE, LIGHTHOUSE_DOOR, DOOR_OUTSIDE } from '../world/layout.ts';
+import { PLAZA, SECRETS, SECRET_PLAGE, SECRET_VOILE_CELL, ATELIER, CLOITRE, PHARE, CADRAN, FINAL_PANELS, SHADOW_PANELS, FOLD_PANELS, GATES, GRAND_PLI, LIGHTHOUSE, PANELS, START, TOWERS, standPoint, towerCell, SKY, SKY_PANELS, GRAND_PLATEAU, LIFT, SKY_LIFT, SKY_ARRIVAL, skyEdge, CAVE, CAVE_ARRIVAL, CAVE_LIFT, DEEP_LIFT, ROOT_PANELS, RACINE_MERE, reqIds, reqMet, BUBBLE, BUBBLE_ARRIVAL, BUBBLE_LIFT, BEACH_STONE, VASE_PANELS, GRANDE_ECLUSE, ECHO, ECHO_ARRIVAL, ECHO_EXIT, ECHO_MODULES, ECHO_MOUTH, ECHO_OUTSIDE, OBS, OBS_ARRIVAL, OBS_EXIT, OBS_BALCONY, OBS_BALCONY_IN, GALLERY_DOOR, GALLERY_ARRIVAL, MOBILE_PANELS, GRAND_MOBILE, LIGHTHOUSE_DOOR, DOOR_OUTSIDE, GIVRE, FROST_PANELS, GIVRE_LANDING, GIVRE_ARRIVAL, GALLERY_BALLOON, GALLERY_BACK } from '../world/layout.ts';
 import { buildBubble } from '../world/bubble.ts';
 import type { Bubble } from '../world/bubble.ts';
 import { ZONE7, ZONE7_GRANDE } from '../puzzles/zone7.ts';
@@ -70,6 +70,13 @@ import { MobileView } from '../render/mobileView.ts';
 import { parseMobile } from '../core/mobile/index.ts';
 import { ZONE8, ZONE8_GRAND } from '../puzzles/zone8.ts';
 import { OBS_APEX_H, buildObservatory } from '../world/observatory.ts';
+import { buildGivre } from '../world/givre.ts';
+import type { GivreIsland } from '../world/givre.ts';
+import { SlideView } from '../render/slideView.ts';
+import { PaperBalloon } from '../render/balloon.ts';
+import { parseSlide } from '../core/slide/index.ts';
+import { ZONE9 } from '../puzzles/zone9.ts';
+import { galleryY } from '../world/terrain.ts';
 import type { Observatory } from '../world/observatory.ts';
 import type { MapTable } from '../world/mapTable.ts';
 
@@ -86,12 +93,17 @@ const HELP_OFFER = 150;
 const HELP_COOLDOWN = 1.5;
 
 /** Qui alimente quoi : panneaux + énigmes d'environnement. */
-const POWER: { id: string; requires: Req[] }[] = [...PANELS, TOWERS, ...FOLD_PANELS, GRAND_PLI, ...SHADOW_PANELS, CADRAN, ...FINAL_PANELS, ...SKY_PANELS, GRAND_PLATEAU, ...ROOT_PANELS, RACINE_MERE, ...VASE_PANELS, GRANDE_ECLUSE, ...MOBILE_PANELS, GRAND_MOBILE];
+const POWER: { id: string; requires: Req[] }[] = [...PANELS, TOWERS, ...FOLD_PANELS, GRAND_PLI, ...SHADOW_PANELS, CADRAN, ...FINAL_PANELS, ...SKY_PANELS, GRAND_PLATEAU, ...ROOT_PANELS, RACINE_MERE, ...VASE_PANELS, GRANDE_ECLUSE, ...MOBILE_PANELS, GRAND_MOBILE, ...FROST_PANELS];
 const SKY_IDS = [...SKY_PANELS.map((p) => p.id), GRAND_PLATEAU.id];
 const ROOT_IDS = [...ROOT_PANELS.map((p) => p.id), RACINE_MERE.id];
 /** les éclats cachés dans la suite (ils apparaissent avec leur lieu) */
 const VASE_IDS = [...VASE_PANELS.map((p) => p.id), GRANDE_ECLUSE.id];
 const MOBILE_IDS = [...MOBILE_PANELS.map((p) => p.id), GRAND_MOBILE.id];
+const FROST_IDS = FROST_PANELS.map((p) => p.id);
+/** on vise la nacelle de la montgolfière d'un peu plus loin (elle est hors de la galerie) */
+const BALLOON_REACH = 7.5;
+/** le vol en montgolfière (secondes) */
+const FLIGHT = 16;
 const SKY_SECRET = 'eclat-nuages';
 const CAVE_SECRET = 'eclat-alcove';
 
@@ -137,6 +149,8 @@ const PLACES: { id: string; label: string; x: number; z: number; yaw: number; ne
   { id: 'bulle', label: 'La Bulle, au fond de l\'océan', x: BUBBLE_ARRIVAL.x, z: BUBBLE_ARRIVAL.z, yaw: BUBBLE_ARRIVAL.yaw, needs: 'bubble' },
   { id: 'porte-phare', label: 'La porte du phare (ouverte après la Bulle)', x: DOOR_OUTSIDE.x, z: DOOR_OUTSIDE.z, yaw: DOOR_OUTSIDE.yaw + Math.PI },
   { id: 'observatoire', label: "L'Observatoire, en haut du phare", x: OBS_ARRIVAL.x, z: OBS_ARRIVAL.z, yaw: OBS_ARRIVAL.yaw },
+  { id: 'galerie', label: 'La galerie du phare (la montgolfière)', x: GALLERY_BACK.x, z: GALLERY_BACK.z, yaw: GALLERY_BACK.yaw },
+  { id: 'givre', label: 'Le Lac de Givre', x: GIVRE_ARRIVAL.x, z: GIVRE_ARRIVAL.z, yaw: GIVRE_ARRIVAL.yaw },
   { id: 'echos-entree', label: "L'entrée de la Grotte des Échos (côte ouest)", x: ECHO_OUTSIDE.x - 2, z: ECHO_OUTSIDE.z, yaw: -Math.PI / 2 },
   { id: 'echos', label: 'La Grotte des Échos', x: ECHO_ARRIVAL.x, z: ECHO_ARRIVAL.z, yaw: ECHO_ARRIVAL.yaw },
 ];
@@ -493,6 +507,14 @@ export class Game {
     }
     this.addMobileView(new MobileView(parseMobile(ZONE8_GRAND), { x: GRAND_MOBILE.x, z: GRAND_MOBILE.z, yaw: GRAND_MOBILE.yaw, unit: 0.42, top: 7.2, drop: 1.25, kind: 'grand', ceiling: OBS_APEX_H }));
     this.colliders.addCircle(GRAND_MOBILE.x, GRAND_MOBILE.z + 3.2, 0.5);
+    // le Lac de Givre : l'île gelée du nord, ses tables de glisse, et la montgolfière qui y mène
+    this.givre = buildGivre(this.colliders);
+    this.scene.add(this.givre.group);
+    for (const spot of FROST_PANELS) {
+      const def = ZONE9.find((d) => d.id === spot.id)!;
+      this.addSlideView(new SlideView(parseSlide(def), { x: spot.x, z: spot.z, yaw: spot.yaw, cell: 0.3 }));
+    }
+    this.scene.add(this.balloon.group);
     this.obsNotes = new LoreNotes(NOTES.filter((n) => n.zone === 'observatoire'), this.save.notes ?? []);
     this.scene.add(this.obsNotes.group);
     this.scene.add(this.notes.group);
@@ -576,6 +598,7 @@ export class Game {
 
   /** Le lieu, pour les morceaux : comme les zones, plus l'Observatoire et la Grotte des Échos. */
   private musicPlaceAt(x: number, z: number): MusicPlace {
+    if (Math.hypot(x - GIVRE.x, z - GIVRE.z) < GIVRE.r + 60) return 'givre';
     if (Math.hypot(x - OBS.x, z - OBS.z) < OBS.r + 15) return 'observatoire';
     if (Math.hypot(x - ECHO.x, z - ECHO.z) < ECHO.r + 15) return 'echos';
     return this.zoneAt(x, z);
@@ -601,6 +624,7 @@ export class Game {
 
   /** Zone où se trouve le joueur (pour la musique). */
   private zoneAt(x: number, z: number): Zone {
+    if (Math.hypot(x - GIVRE.x, z - GIVRE.z) < GIVRE.r + 60) return 'givre';
     if (Math.hypot(x - BUBBLE.x, z - BUBBLE.z) < BUBBLE.r + 30) return 'bulle';
     if (Math.hypot(x - CAVE.x, z - CAVE.z) < CAVE.r + 15) return 'racines';
     // l'Observatoire : la voix du phare
@@ -923,7 +947,7 @@ export class Game {
 
   /** une séquence est en cours (le joueur ne marche pas, pas de menu pause) */
   get busy(): boolean {
-    return !!(this.cinematic || this.rise || this.lift || this.finale || this.bascule || this.passage || this.rootsEnd || this.appel || this.dive || this.ecluse || this.depart || this.obsEnd);
+    return !!(this.cinematic || this.rise || this.lift || this.finale || this.bascule || this.passage || this.rootsEnd || this.appel || this.dive || this.ecluse || this.depart || this.obsEnd || this.flight);
   }
 
   /** La transformation : la terre tremble, l'île monte de la mer jusqu'au ciel, le pont s'allume. */
@@ -1830,6 +1854,100 @@ export class Game {
     this.persist();
   }
 
+  // ── le Lac de Givre ─────────────────────────────────────────────────────
+  givre!: GivreIsland;
+  readonly balloon = new PaperBalloon();
+  /** où attend la montgolfière : amarrée au phare, ou posée sur l'île */
+  balloonAt: 'phare' | 'givre' = 'phare';
+  hoveredBalloon = false;
+  /** le vol : de la galerie du phare au ponton de l'île, ou l'inverse */
+  flight: { t: number; to: 'phare' | 'givre'; from: THREE.Vector3; dest: THREE.Vector3 } | null = null;
+
+  private addSlideView(view: SlideView): void {
+    view.onSolved = () => this.onPanelSolved(view);
+    view.onSlide = (dur) => this.audio.slideIce(dur);
+    view.onStop = () => this.audio.stoneKnock();
+    view.onCrack = () => this.audio.iceCrack();
+    view.onSplash = () => this.audio.splash();
+    this.panels.set(view.id, view);
+    this.scene.add(view.group);
+  }
+
+  /** la nacelle à son amarre : contre la galerie, ou sur le ponton de l'île */
+  private balloonMooring(at: 'phare' | 'givre'): THREE.Vector3 {
+    if (at === 'phare') return new THREE.Vector3(GALLERY_BALLOON.x, galleryY() + 0.85, GALLERY_BALLOON.z);
+    return new THREE.Vector3(GIVRE_LANDING.x, heightAt(GIVRE_LANDING.x, GIVRE_LANDING.z) + 1.05, GIVRE_LANDING.z);
+  }
+
+  /** La montgolfière n'est là qu'une fois l'Observatoire achevé ; elle attend où l'on est. */
+  private updateBalloon(time: number): void {
+    const ready = this.isSolved(GRAND_MOBILE.id);
+    this.balloon.group.visible = ready;
+    if (!ready) return;
+    if (!this.flight) {
+      const p = this.player.position;
+      this.balloonAt = Math.hypot(p.x - GIVRE.x, p.z - GIVRE.z) < GIVRE.r + 60 ? 'givre' : 'phare';
+      this.balloon.group.position.copy(this.balloonMooring(this.balloonAt));
+      this.balloon.group.position.y += Math.sin(time * 0.9) * 0.06;
+      this.balloon.burn = 0.2;
+    }
+    this.balloon.update(time);
+  }
+
+  /** tests : viser la nacelle */
+  aimAtBalloon(): void {
+    const target = this.balloon.group.position.clone().add(new THREE.Vector3(0, 0.3, 0));
+    const d = target.sub(this.player.position);
+    this.player.place(this.player.position.x, this.player.position.z, Math.atan2(-d.x, -d.z), Math.atan2(d.y, Math.hypot(d.x, d.z)));
+  }
+
+  /** On monte dans la nacelle : la flamme grandit, on s'élève, on traverse la mer. */
+  startFlight(): void {
+    if (this.busy) return;
+    const to = this.balloonAt === 'phare' ? 'givre' : 'phare';
+    this.flight = { t: 0, to, from: this.balloonMooring(this.balloonAt), dest: this.balloonMooring(to) };
+    this.hoveredBalloon = false;
+    this.balloon.setHover(false);
+    this.audio.power();
+    this.input?.release();
+    this.hud?.closeNote();
+    this.noteAt = null;
+  }
+
+  private updateFlight(dt: number): void {
+    const f = this.flight!;
+    f.t += dt;
+    const S = THREE.MathUtils.smoothstep;
+    const k = S(f.t, 1.5, FLIGHT - 1.5);
+    // une courbe : on monte, on file au-dessus de la mer, on redescend sur l'amarre
+    const dir = f.dest.clone().sub(f.from).setY(0).normalize();
+    const p1 = f.from.clone().addScaledVector(dir, 60).setY(Math.max(f.from.y, f.dest.y) + 45);
+    const p2 = f.dest.clone().addScaledVector(dir, -60).setY(Math.max(f.from.y, f.dest.y) + 35);
+    const u = 1 - k;
+    const pos = f.from.clone().multiplyScalar(u * u * u).addScaledVector(p1, 3 * u * u * k).addScaledVector(p2, 3 * u * k * k).addScaledVector(f.dest, k * k * k);
+    this.balloon.group.position.copy(pos);
+    this.balloon.burn = f.t < 2 ? 0.3 + 0.7 * S(f.t, 0, 1.5) : k < 0.85 ? 0.55 : 0.25;
+    // la caméra suit, un peu en arrière et au-dessus, le regard vers la destination
+    const side = new THREE.Vector3(-dir.z, 0, dir.x);
+    const camPos = pos.clone().addScaledVector(dir, -9).addScaledVector(side, 4).add(new THREE.Vector3(0, 4.5, 0));
+    const look = pos.clone().addScaledVector(dir, 25).add(new THREE.Vector3(0, -6 * k, 0)).lerp(f.dest, S(f.t, FLIGHT - 5, FLIGHT));
+    this.cameraOverride = { pos: camPos, target: look };
+    if (f.t >= FLIGHT) {
+      this.flight = null;
+      this.cameraOverride = null;
+      this.balloonAt = f.to;
+      if (f.to === 'givre') {
+        this.player.place(GIVRE_ARRIVAL.x, GIVRE_ARRIVAL.z, GIVRE_ARRIVAL.yaw, -0.05);
+        if (!this.save.givre) {
+          this.save.givre = true;
+          this.refreshJournal();
+        }
+      } else this.player.place(GALLERY_BACK.x, GALLERY_BACK.z, GALLERY_BACK.yaw, 0);
+      this.updatePower(true);
+      this.persist();
+    }
+  }
+
   /** Inscrit une énigme (Grotte des Échos) : le bon branchement selon son langage. */
   private registerView(view: PuzzleView): void {
     if (view instanceof TiltView) this.addTiltView(view);
@@ -2309,6 +2427,10 @@ export class Game {
       this.startDepart();
       return;
     }
+    if (this.hoveredBalloon) {
+      this.startFlight();
+      return;
+    }
     if (this.hoveredEcho) {
       this.audio.click();
       this.echo.press(this.hoveredEcho);
@@ -2352,7 +2474,7 @@ export class Game {
   private updateHover(): void {
     this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
     // chaque énigme a sa portée (les grandes, Grand Pli et Cadran, se manipulent de loin)
-    this.maxReach ||= Math.max(REACH, ...[...this.panels.values()].map((p) => p.reach));
+    this.maxReach ||= Math.max(REACH, BALLOON_REACH, ...[...this.panels.values()].map((p) => p.reach));
     this.raycaster.far = this.maxReach;
     const candidates: THREE.Object3D[] = [];
     for (const p of this.panels.values()) {
@@ -2379,6 +2501,13 @@ export class Game {
       this.hoveredBoat = boat;
       this.boat.setHover(boat);
     }
+    // la montgolfière (à la galerie du phare, ou sur l'île de givre)
+    const balloonHit = this.balloon.group.visible && !this.busy && !boat ? this.raycaster.intersectObject(this.balloon.pick, false)[0] : undefined;
+    const balloon = !!balloonHit && balloonHit.distance <= BALLOON_REACH && !note && (!hit || balloonHit.distance < hit.distance);
+    if (balloon !== this.hoveredBalloon) {
+      this.hoveredBalloon = balloon;
+      this.balloon.setHover(balloon);
+    }
     // les boutons de taille de la Grotte des Échos (ceux des alcôves allumées)
     let echoBtn: THREE.Mesh | null = null;
     if (this.nearEcho && !this.busy && !note && !boat) {
@@ -2390,13 +2519,13 @@ export class Game {
       this.hoveredEcho = echoBtn;
       this.echo.world.hoverButton(echoBtn);
     }
-    const next = hit && !note && !boat && !echoBtn ? { panel: hit.object.userData.panel as PuzzleView, k: hit.object.userData.k as number } : null;
+    const next = hit && !note && !boat && !echoBtn && !this.hoveredBalloon ? { panel: hit.object.userData.panel as PuzzleView, k: hit.object.userData.k as number } : null;
     if (this.hovered && (!next || next.panel !== this.hovered.panel || next.k !== this.hovered.k)) {
       this.hovered.panel.setHover(null);
     }
     this.hovered = next;
     if (next) next.panel.setHover(next.k);
-    this.hud?.setCrosshairActive(!!next || !!note || boat || !!echoBtn);
+    this.hud?.setCrosshairActive(!!next || !!note || boat || !!echoBtn || this.hoveredBalloon);
     // la carte d'un billet se range quand on s'éloigne
     if (this.noteAt && this.hud?.noteOpen && this.noteAt.distanceTo(this.player.position) > 3) {
       this.hud.closeNote();
@@ -2427,7 +2556,7 @@ export class Game {
     this.timer.update();
     const dt = Math.min(0.05, this.timer.getDelta());
     this.time += dt;
-    if (!this.rise && !this.lift && !this.finale && !this.bascule && !this.passage && !this.rootsEnd && !this.appel && !this.dive && !this.ecluse && !this.depart && !this.obsEnd) this.player.update(dt);
+    if (!this.rise && !this.lift && !this.finale && !this.bascule && !this.passage && !this.rootsEnd && !this.appel && !this.dive && !this.ecluse && !this.depart && !this.obsEnd && !this.flight) this.player.update(dt);
     if (this.cameraOverride) {
       this.camera.position.copy(this.cameraOverride.pos);
       this.camera.lookAt(this.cameraOverride.target);
@@ -2485,6 +2614,7 @@ export class Game {
     if (this.ecluse) this.updateEcluse(dt);
     if (this.obsEnd) this.updateObsEnd(dt);
     if (this.depart) this.updateDepart(dt);
+    if (this.flight) this.updateFlight(dt);
     this.boat.update(this.time, this.camera.position);
     this.checkLift();
     this.checkPassage();
@@ -2492,6 +2622,9 @@ export class Game {
     this.checkEchoPassage();
     this.checkObsPassage();
     this.updateLighthouseDoor(dt);
+    this.updateBalloon(this.time);
+    // la neige tombe, l'aurore ondule (la nuit surtout)
+    this.givre.update(this.time, dt, this.camera.position, THREE.MathUtils.clamp((this.day - 3.6) / 1.4, 0, 1));
     this.observatory.update(this.time);
     this.obsNotes.update(this.time);
     this.echo.update(dt, this.time);
@@ -2563,6 +2696,13 @@ export class Game {
 
   /** Place le joueur devant un panneau. */
   view(id: string): void {
+    // le Lac de Givre : devant une table de glisse, le regard plongé dessus
+    const frostSpot = FROST_PANELS.find((p) => p.id === id);
+    if (frostSpot) {
+      const st = standPoint(frostSpot, 1.45);
+      this.player.place(st.x, st.z, frostSpot.yaw, -0.62);
+      return;
+    }
     // l'Observatoire : devant un mobile, ou face au Grand Mobile (on lève les yeux)
     const mobileSpot = MOBILE_PANELS.find((p) => p.id === id);
     if (mobileSpot) {
@@ -2713,7 +2853,8 @@ export class Game {
       { group: 'Zone 5 · Ciel', items: SKY_IDS.map((id) => ({ id, label: id === GRAND_PLATEAU.id ? 'Grand Plateau (vraie fin ?)' : id })) },
       { group: 'Zone 6 · Racines', items: ROOT_IDS.map((id) => ({ id, label: id === RACINE_MERE.id ? 'Racine-mère' : id })) },
       { group: 'Zone 7 · Bulle', items: VASE_IDS.map((id) => ({ id, label: id === GRANDE_ECLUSE.id ? 'Grande Écluse' : id })) },
-      { group: 'Zone 8 · Observatoire', items: MOBILE_IDS.map((id) => ({ id, label: id === GRAND_MOBILE.id ? 'Grand Mobile (dernière)' : id })) },
+      { group: 'Zone 8 · Observatoire', items: MOBILE_IDS.map((id) => ({ id, label: id === GRAND_MOBILE.id ? 'Grand Mobile' : id })) },
+      { group: 'Zone 9 · Lac de Givre', items: FROST_IDS.map((id) => ({ id, label: id })) },
       { group: 'Éclats (secrets)', items: SECRET_IDS.map((id) => ({ id, label: `Éclat : ${id.replace('eclat-', '')}` })) },
     ];
   }
@@ -2728,7 +2869,7 @@ export class Game {
     // … et pour les Racines, la grotte est ouverte (sans la bascule)
     const all = action === 'all' || action === 'every';
     // tout résoudre, c'est aussi la Bulle : on la compte comme visitée (sa carte, ses billets)
-    const bubbleTarget = all || VASE_IDS.includes(id) || MOBILE_IDS.includes(id);
+    const bubbleTarget = all || VASE_IDS.includes(id) || MOBILE_IDS.includes(id) || FROST_IDS.includes(id);
     const deepTarget = all || ROOT_IDS.includes(id) || bubbleTarget;
     const skyTarget = deepTarget || SKY_IDS.includes(id);
     // revenir en arrière : si des énigmes au-delà du point choisi sont déjà résolues, on réécrit
@@ -2922,6 +3063,8 @@ export class Game {
       if (this.ecluse) this.updateEcluse(0.05);
       if (this.obsEnd) this.updateObsEnd(0.05);
       if (this.depart) this.updateDepart(0.05);
+      if (this.flight) this.updateFlight(0.05);
+      this.updateBalloon(this.time);
       this.checkLift();
       this.checkPassage();
       this.checkBubbleStones();
