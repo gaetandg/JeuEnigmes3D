@@ -24,6 +24,7 @@ export type Api = {
   hoveredNote: () => string | null;
   readNote: (id: string) => void;
   aimNote: (id: string) => void;
+  cameraState: () => { x: number; y: number; z: number; dx: number; dy: number; dz: number; override: boolean; busy: boolean };
   startRise: () => void;
   skyRisen: () => boolean;
   sequences: () => { rise: boolean; lift: string | null; finale: boolean; bascule: boolean; passage: boolean; roots: boolean };

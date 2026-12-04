@@ -48,7 +48,7 @@ test('mode test : valider ce qui précède une énigme, puis jusqu\'à une autre
       return window.__game.hoveredNote() === 'mer';
     }, null, { timeout: 15_000 })
     .then(() => true, () => false);
-  expect(aimed, JSON.stringify(await page.evaluate(() => ({ p: window.__game.player(), note: window.__game.hoveredNote(), piece: window.__game.hovered() })))).toBe(true);
+  expect(aimed, JSON.stringify(await page.evaluate(() => ({ p: window.__game.player(), note: window.__game.hoveredNote(), piece: window.__game.hovered(), cam: window.__game.cameraState() })))).toBe(true);
   await page.mouse.down();
   await page.mouse.up();
   await expect(page.locator('.note-card')).toBeVisible();

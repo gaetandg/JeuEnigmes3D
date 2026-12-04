@@ -2204,7 +2204,8 @@ export class Game {
     const near = Math.hypot(cam.x - ATLAS.x, cam.z - ATLAS.z) < ATLAS.r + 90 && cam.y > ATLAS.y - 90;
     const tr = this.starTrip;
     const mix = tr ? (tr.to === 'atlas' ? smooth(tr.t, 0.4, STAR_TRIP) : 1 - smooth(tr.t, 0, STAR_TRIP - 0.4)) : near ? 1 : 0;
-    if (Math.abs(mix - this.atlasMix) > 1e-4) {
+    // (aux bouts, on va jusqu'au bout : la nuit pleine, ou le jour plein)
+    if (Math.abs(mix - this.atlasMix) > 1e-4 || (mix !== this.atlasMix && (mix === 0 || mix === 1))) {
       this.atlasMix = mix;
       this.applyDay();
     }

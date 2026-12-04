@@ -58,6 +58,12 @@ export function exposeDebugApi(game: Game): void {
       game.cameraOverride = { pos: new THREE.Vector3(px, py, pz), target: new THREE.Vector3(tx, ty, tz) };
     },
     freeCamera: () => (game.cameraOverride = null),
+    /** où regarde la caméra, et pourquoi (diagnostic des tests) */
+    cameraState: () => {
+      const c = game.camera.position;
+      const d = game.camera.getWorldDirection(new THREE.Vector3());
+      return { x: c.x, y: c.y, z: c.z, dx: d.x, dy: d.y, dz: d.z, override: !!game.cameraOverride, busy: game.busy };
+    },
     hovered: () => game.hoveredPiece(),
     drawCalls: () => game.lastDrawCalls,
     ended: () => game.ended,
