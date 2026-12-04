@@ -1654,6 +1654,7 @@ export class Game {
       ['racines', [...ROOT_PANELS, RACINE_MERE], RACINE_MERE.id],
       ['bulle', [...VASE_PANELS, GRANDE_ECLUSE], GRANDE_ECLUSE.id],
       ['observatoire', [...MOBILE_PANELS, GRAND_MOBILE], GRAND_MOBILE.id],
+      ['givre', FROST_PANELS, null],
     ];
     const marks: MapMark[] = zones.flatMap(([zone, spots, big]) => spots.map((p) => {
       const v = this.panels.get(p.id)!;
@@ -1675,6 +1676,7 @@ export class Game {
       deep: !!this.save.deep,
       bubble: !!this.save.bubble,
       observatory: !!this.save.observatory,
+      givre: !!this.save.givre,
       boat: this.boat.waiting,
       echo: !!this.echo.save.visited,
     };
