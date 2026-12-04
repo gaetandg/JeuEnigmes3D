@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ZONE8, ZONE8_GRAND } from '../../src/puzzles/zone8.ts';
 import { ZONE9, ZONE9_GRAND } from '../../src/puzzles/zone9.ts';
 import { isSolved as slideSolved, parseSlide, solveSlide, startSlide } from '../../src/core/slide/index.ts';
+import { ZONE10, ZONE10_GRAND } from '../../src/puzzles/zone10.ts';
+import { parseAtlas, randomSuccess, solveAtlas } from '../../src/core/atlas/index.ts';
 import { fitsSideBySide, isSolved as mobileSolved, parseMobile, solveMobile } from '../../src/core/mobile/index.ts';
 import { analyze, initialState, parsePuzzle, simulate } from '../../src/core/light/index.ts';
 import { ZONE1, ZONE1_TOWERS } from '../../src/puzzles/zone1.ts';
@@ -220,5 +222,29 @@ describe('zone 9 — validation des énigmes de glissade par le solveur', () => 
     expect(p.push).toBe(true);
     expect(slideSolved(p, startSlide(p))).toBe(false);
     expect(solveSlide(p).minMoves).toBe(ZONE9_GRAND.moves);
+  });
+});
+
+describe('zone 10 — validation des cartes d\'étoiles par le solveur', () => {
+  it('les identifiants sont uniques', () => {
+    expect(new Set([...ZONE10, ZONE10_GRAND].map((p) => p.id)).size).toBe(ZONE10.length + 1);
+  });
+  for (const def of [...ZONE10, ZONE10_GRAND]) {
+    it(`${def.id} : soluble, en exactement ${def.solutions} tracés`, () => {
+      expect(solveAtlas(parseAtlas(def)).solutions).toBe(def.solutions);
+    });
+  }
+  it('chaque règle arrive à son tour : comètes en e3, fils doubles en e5, lunes en e6', () => {
+    const first = (f: (p: ReturnType<typeof parseAtlas>) => boolean) => ZONE10.findIndex((d) => f(parseAtlas(d)));
+    expect(first((p) => p.threads.some((t) => t.oneWay))).toBe(2);
+    expect(first((p) => p.threads.some((t) => t.times === 2))).toBe(4);
+    expect(first((p) => p.orders > 0)).toBe(5);
+  });
+  it('la première se trouve en tâtonnant, la dernière et le Grand Atlas non', () => {
+    let seed = 3;
+    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+    expect(randomSuccess(parseAtlas(ZONE10[0]!), 2000, rnd)).toBeGreaterThan(0.15);
+    expect(randomSuccess(parseAtlas(ZONE10[7]!), 2000, rnd)).toBeLessThan(0.02);
+    expect(randomSuccess(parseAtlas(ZONE10_GRAND), 2000, rnd)).toBeLessThan(0.02);
   });
 });
