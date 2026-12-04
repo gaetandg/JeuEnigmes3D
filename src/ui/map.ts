@@ -1,5 +1,5 @@
 import { distToPath, heightAt } from '../world/terrain.ts';
-import { BUBBLE, CAVE, ECHO_MOUTH, LIFT, LIGHTHOUSE, OBS, PAPER_BOAT, SKY, START, caveEdge, skyEdge } from '../world/layout.ts';
+import { BUBBLE, CAVE, ECHO_MOUTH, GIVRE, LIFT, LIGHTHOUSE, OBS, PAPER_BOAT, SKY, START, caveEdge, givreEdge, skyEdge } from '../world/layout.ts';
 
 /**
  * La carte du gardien (menu pause) : l'île dessinée à l'encre sur un vieux papier, d'après son
@@ -7,7 +7,7 @@ import { BUBBLE, CAVE, ECHO_MOUTH, LIFT, LIGHTHOUSE, OBS, PAPER_BOAT, SKY, START
  * éteinte (pas encore accessible). L'Île du Ciel et la grotte des Racines n'apparaissent, en
  * médaillon, qu'une fois découvertes. Les éclats trouvés sont des étoiles ; une flèche, c'est nous.
  */
-export type MapZone = 'jardin' | 'atelier' | 'cloitre' | 'phare' | 'ciel' | 'racines' | 'bulle' | 'observatoire';
+export type MapZone = 'jardin' | 'atelier' | 'cloitre' | 'phare' | 'ciel' | 'racines' | 'bulle' | 'observatoire' | 'givre';
 export type MarkState = 'solved' | 'open' | 'locked';
 
 export interface MapMark {
@@ -59,6 +59,8 @@ export interface MapData {
   bubble: boolean;
   /** l'Observatoire visité */
   observatory?: boolean;
+  /** le Lac de Givre visité */
+  givre?: boolean;
   /** le 100 % : la barque de papier attend sur la plage */
   boat?: boolean;
   /** la Grotte des Échos découverte : son entrée sur la côte ouest */
@@ -66,7 +68,7 @@ export interface MapData {
 }
 
 export const ZONE_NAMES: Record<MapZone, string> = {
-  jardin: 'Jardin', atelier: 'Atelier', cloitre: 'Cloître', phare: 'Phare', ciel: 'Ciel', racines: 'Racines', bulle: 'Bulle', observatoire: 'Observatoire',
+  jardin: 'Jardin', atelier: 'Atelier', cloitre: 'Cloître', phare: 'Phare', ciel: 'Ciel', racines: 'Racines', bulle: 'Bulle', observatoire: 'Observatoire', givre: 'Givre',
 };
 
 const INK = '#5b4a38';
@@ -384,7 +386,18 @@ export function drawMap(canvas: HTMLCanvasElement, data: MapData, t: number, siz
     const at = medallion(g, cx, cy, R, () => OBS.r, OBS.r + 4, false);
     obsAt = (x, z) => at(x - OBS.x, z - OBS.z);
   }
+  // le Lac de Givre : un médaillon à droite, entre le Ciel et l'Observatoire, relié au phare
+  // (on y va en montgolfière, depuis sa galerie)
+  let givreAt: ((x: number, z: number) => [number, number]) | null = null;
+  if (data.givre) {
+    const cx = cssW - R - 8 * s;
+    const cy = (R + 8 * s + (cssH / 2 - 10 * s)) / 2 + R * 0.05;
+    dashed(lx, ly, cx - R * 0.85, cy);
+    const at = medallion(g, cx, cy, R, givreEdge, GIVRE.r + 8, false);
+    givreAt = (x, z) => at(x - GIVRE.x, z - GIVRE.z);
+  }
   const where = (zone: MapZone | null, x: number, z: number): [number, number] | null => {
+    if (zone === 'givre') return givreAt ? givreAt(x, z) : null;
     if (zone === 'observatoire') return obsAt ? obsAt(x, z) : null;
     if (zone === 'bulle') return bubbleAt ? bubbleAt(x, z) : null;
     if (zone === 'ciel') return skyAt ? skyAt(x, z) : null;
@@ -398,7 +411,7 @@ export function drawMap(canvas: HTMLCanvasElement, data: MapData, t: number, siz
     for (const m of data.marks) {
       if (m.state !== st) continue;
       const p = where(m.zone, m.x, m.z);
-      if (p) lantern(g, p[0], p[1], m.state, !!m.big, t, s * (m.zone === 'ciel' || m.zone === 'racines' || m.zone === 'observatoire' ? 0.8 : 1));
+      if (p) lantern(g, p[0], p[1], m.state, !!m.big, t, s * (m.zone === 'ciel' || m.zone === 'racines' || m.zone === 'observatoire' || m.zone === 'givre' ? 0.8 : 1));
     }
   }
   for (const sh of data.shards) {

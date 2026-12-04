@@ -1032,6 +1032,10 @@ test('le Lac de Givre : la montgolfière de la galerie, une table de glisse, et 
   await page.evaluate(() => window.__game.advance(9));
   const b = await page.evaluate(() => window.__game.balloon());
   expect(b).toMatchObject({ flying: false, at: 'givre', givre: true });
+  // la carte du gardien a désormais son médaillon du Lac de Givre, avec ses huit lanternes
+  const map = await page.evaluate(() => window.__game.map());
+  expect(map.givre).toBe(true);
+  expect(map.marks.filter((m) => m.zone === 'givre')).toHaveLength(8);
   const p = await page.evaluate(() => window.__game.player());
   expect(Math.hypot(p.x - 40, p.z + 640)).toBeLessThan(40);
   // g1 : la pierre dorée vers l'est (jusqu'au pilier), puis vers le bas : sur l'anneau
