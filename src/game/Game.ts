@@ -902,13 +902,39 @@ export class Game {
       if (c.t >= 7 && !this.answer.answered && this.ended) this.answer.start(this.allSecrets());
       if (c.t >= 18 && !this.hudEndingShown) {
         this.hudEndingShown = true;
-        this.playing = false;
-        this.hud?.showEnding(this.stats());
+        this.addStory('answer');
+        if (this.allSecrets()) this.addStory('full');
+        this.finishSoon();
       }
     }
   }
 
   private hudEndingShown = false;
+
+  /** la fin d'une séquence : le retour au joueur (et ce qui s'enchaîne : l'île qui monte…) */
+  private finishSequence: () => void = () => undefined;
+  /** dans un instant : fondu au noir, puis on enchaîne (plus de message à valider) */
+  private finishAt = -1;
+  private finishSoon(): void {
+    this.hud?.fade(1, 600);
+    this.finishAt = this.time + 0.8;
+  }
+  private updateFinish(): void {
+    if (this.finishAt < 0 || this.time < this.finishAt) return;
+    this.finishAt = -1;
+    this.finishSequence();
+    this.hud?.fade(0, 900);
+  }
+
+  /** Les mots d'une fin rejoignent le carnet (on ne les affiche plus à l'écran). */
+  private addStory(key: keyof typeof ENDING): void {
+    const list = (this.save.stories ??= []);
+    if (!list.includes(key)) {
+      list.push(key);
+      this.refreshJournal();
+      this.persist();
+    }
+  }
   sky!: SkyIsland;
   skyNotes!: LoreNotes;
   /** éclat des étoiles (la vraie fin les rallume) */
@@ -1026,7 +1052,6 @@ export class Game {
     this.dayTarget = 4;
     this.answer.ascend();
     this.audio.finale();
-    this.input?.release();
   }
 
   private updateFinale(dt: number): void {
@@ -1041,8 +1066,8 @@ export class Game {
     };
     if (f.t >= 18 && !this.finaleShown) {
       this.finaleShown = true;
-      this.playing = false;
-      this.hud?.showFinale(ENDING.final, this.stats());
+      this.addStory('final');
+      this.finishSoon();
     }
   }
   private finaleShown = false;
@@ -1261,7 +1286,6 @@ export class Game {
   private startRoots(): void {
     this.rootsEnd = { t: 0, switched: false, shown: false };
     this.audio.finale();
-    this.input?.release();
     this.hud?.closeNote();
     this.noteAt = null;
   }
@@ -1310,8 +1334,8 @@ export class Game {
     };
     if (t >= 17.5 && !r.shown) {
       r.shown = true;
-      this.playing = false;
-      this.hud?.showFinale(ENDING.roots, this.stats(), 'Le phare est sorti de la colline.', 'Continuer');
+      this.addStory('roots');
+      this.finishSoon();
     }
   }
 
@@ -1474,7 +1498,6 @@ export class Game {
   private startEcluse(): void {
     this.ecluse = { t: 0, shown: false };
     this.audio.finale();
-    this.input?.release();
     this.hud?.closeNote();
     this.noteAt = null;
   }
@@ -1495,8 +1518,8 @@ export class Game {
     this.cameraOverride = { pos, target: look };
     if (t >= 16 && !e.shown) {
       e.shown = true;
-      this.playing = false;
-      this.hud?.showFinale(ENDING.bubble, this.stats(), 'La Bulle a répondu.', 'Continuer');
+      this.addStory('bubble');
+      this.finishSoon();
     }
   }
 
@@ -1528,7 +1551,6 @@ export class Game {
     this.hoveredBoat = false;
     this.boat.setHover(false);
     this.audio.solved();
-    this.input?.release();
     this.hud?.closeNote();
     this.noteAt = null;
     this.dayTarget = 4;
@@ -1550,8 +1572,8 @@ export class Game {
     this.cameraOverride = { pos, target: look };
     if (t >= 15 && !d.shown) {
       d.shown = true;
-      this.playing = false;
-      this.hud?.showFinale(ENDING.boat, this.stats(), 'Tout est rallumé.', 'Continuer');
+      this.addStory('boat');
+      this.finishSoon();
     }
   }
 
@@ -1669,7 +1691,13 @@ export class Game {
       secret: 'quelque part, caché', ciel: 'sur l\'Île du Ciel', racines: 'dans la grotte', bulle: 'dans la Bulle', observatoire: 'à l\'Observatoire',
     };
     const known = (z: string) => (z === 'ciel' ? !!this.save.sky : z === 'racines' ? !!this.save.deep : z === 'bulle' ? !!this.save.bubble : z === 'observatoire' ? !!this.save.observatory : true);
-    this.hud?.setJournal(NOTES.filter((n) => read.has(n.id) || known(n.zone)).map((n) => ({ zone: labels[n.zone] ?? n.zone, text: read.has(n.id) ? n.text : null })));
+    // les mots des fins vécues, d'abord (on ne les affiche plus à l'écran)
+    const endings: Record<string, string> = {
+      answer: 'fin : le phare se rallume', full: 'fin : les lanternes rentrent', final: 'fin : la dernière lettre', roots: 'fin : le phare sort de la colline',
+      bubble: 'fin : la Bulle répond', mobile: 'fin : tout tient', boat: 'fin : la barque de papier', givre: 'fin : le lac chante',
+    };
+    const stories = (this.save.stories ?? []).filter((k): k is keyof typeof ENDING => k in ENDING).map((k) => ({ zone: endings[k] ?? 'fin', text: ENDING[k] }));
+    this.hud?.setJournal([...stories, ...NOTES.filter((n) => read.has(n.id) || known(n.zone)).map((n) => ({ zone: labels[n.zone] ?? n.zone, text: read.has(n.id) ? n.text : null }))]);
   }
 
   /** Vise un bouton de taille de la Grotte des Échos (tests). */
@@ -1821,7 +1849,6 @@ export class Game {
   private startObsEnd(): void {
     this.obsEnd = { t: 0, shown: false };
     this.audio.finale();
-    this.input?.release();
     this.hud?.closeNote();
     this.noteAt = null;
   }
@@ -1860,8 +1887,8 @@ export class Game {
     }
     if (t >= REVEAL + 7 && !e.shown) {
       e.shown = true;
-      this.playing = false;
-      this.hud?.showFinale(ENDING.mobile, this.stats(), 'Tout tient.', 'Continuer');
+      this.addStory('mobile');
+      this.finishSoon();
     }
   }
 
@@ -1937,7 +1964,6 @@ export class Game {
     this.hoveredBalloon = false;
     this.balloon.setHover(false);
     this.audio.power();
-    this.input?.release();
     this.hud?.closeNote();
     this.noteAt = null;
   }
@@ -2171,7 +2197,7 @@ export class Game {
         this.click(reverse);
       };
     }
-    this.hud.onContinue = () => {
+    this.finishSequence = () => {
       // fin de la séquence : retour au joueur
       this.cinematic = null;
       this.cameraOverride = null;
@@ -2186,7 +2212,9 @@ export class Game {
       if (touchInput) {
         touchInput.enabled = true;
         this.playing = true;
-      } else this.input!.requestLock();
+      } else if (this.input!.locked) this.playing = true;
+      // la souris s'est libérée entre-temps (Échap) : le menu, comme une pause
+      else if (!this.busy) this.hud!.showTitle(true);
     };
     this.input.onLockChange = (locked) => {
       this.playing = locked;
@@ -2334,7 +2362,6 @@ export class Game {
           // la caméra quitte le joueur et s'élève autour du phare pendant que la nuit tombe
           const p = this.player.position;
           this.cinematic = { t: 0, a0: Math.atan2(p.z - LIGHTHOUSE.z, p.x - LIGHTHOUSE.x) };
-          this.input?.release();
           this.hud.closeNote(); // un billet ouvert ne doit pas masquer la séquence
           this.noteAt = null;
         }
@@ -2643,6 +2670,7 @@ export class Game {
     if (this.obsEnd) this.updateObsEnd(dt);
     if (this.depart) this.updateDepart(dt);
     if (this.flight) this.updateFlight(dt);
+    this.updateFinish();
     this.boat.update(this.time, this.camera.position);
     this.checkLift();
     this.checkPassage();
@@ -3005,7 +3033,6 @@ export class Game {
       this.hudEndingShown = false;
       this.cinematic = { t: 0, a0: Math.atan2(p.z - LIGHTHOUSE.z, p.x - LIGHTHOUSE.x) };
       this.audio.finale();
-      this.input?.release();
     } else if (which === 'ile') {
       // l'île repart sous la mer, puis remonte
       this.setSkyRisen(false);
@@ -3092,6 +3119,7 @@ export class Game {
       if (this.obsEnd) this.updateObsEnd(0.05);
       if (this.depart) this.updateDepart(0.05);
       if (this.flight) this.updateFlight(0.05);
+      this.updateFinish();
       this.updateBalloon(this.time);
       this.checkLift();
       this.checkPassage();

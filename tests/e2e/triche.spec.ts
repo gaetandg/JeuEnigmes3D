@@ -136,9 +136,9 @@ test('mode test : voir une cinématique sans toucher à la progression', async (
   await page.locator('[data-cheat="cinematic"]').selectOption('vraie');
   await page.locator('[data-cheat="watch"]').click();
   expect(await page.evaluate(() => window.__game.sequences().finale)).toBe(true);
-  await page.evaluate(() => window.__game.advance(19));
-  await expect(page.locator('.finale')).toBeVisible();
-  await page.locator('.finale [data-action="continue"]').click();
+  // plus de message à valider : la séquence s'achève d'elle-même
+  await page.evaluate(() => window.__game.advance(20));
+  await expect(page.locator('.finale')).toHaveCount(0);
   expect(await page.evaluate(() => window.__game.sequences().finale)).toBe(false);
   expect(await page.evaluate(() => window.__game.skyRisen())).toBe(false);
   expect(await page.evaluate(() => window.__game.ended())).toBe(false);
@@ -265,10 +265,10 @@ test("le 100 % : une barque de papier attend sur la plage, on la pousse au large
   expect((await page.evaluate(() => window.__game.boat())).depart).toBe(true);
   await page.evaluate(() => window.__game.advance(12));
   await page.screenshot({ path: 'test-results/barque-au-large.png' });
-  await page.evaluate(() => window.__game.advance(4));
-  await expect(page.locator('.finale')).toBeVisible();
-  await expect(page.locator('.finale')).toContainText('bateau de papier');
-  await page.locator('.finale [data-action="continue"]').click();
+  // plus de message à valider : la séquence s'achève d'elle-même, ses mots vont au carnet
+  await page.evaluate(() => window.__game.advance(5));
+  await expect(page.locator('.finale')).toHaveCount(0);
+  await expect(page.locator('.journal-list')).toContainText('bateau de papier');
   const after = await page.evaluate(() => window.__game.boat());
   expect(after.depart).toBe(false);
   expect(after.departed).toBe(true);
@@ -529,9 +529,10 @@ test('la fin du Grand Mobile : la montgolfière monte s’amarrer à la galerie,
   const moored = await page.evaluate(() => window.__game.balloon());
   expect(moored.y - low.y).toBeGreaterThan(15);
   expect(moored.at).toBe('phare');
-  // « Tout tient. » ; on continue : sur la galerie, face à la nacelle
-  await expect(page.locator('.finale')).toBeVisible();
-  await page.locator('.finale [data-action="continue"]').click();
+  // plus de message : on enchaîne, sur la galerie, face à la nacelle ; « Tout tient » est au carnet
+  await page.evaluate(() => window.__game.advance(2));
+  await expect(page.locator('.finale')).toHaveCount(0);
+  await expect(page.locator('.journal-list')).toContainText('Tout tient');
   const p = await page.evaluate(() => window.__game.player());
   expect(Math.hypot(p.x, p.z + 112)).toBeLessThan(4.1);
   expect(p.y).toBeGreaterThan(50);
