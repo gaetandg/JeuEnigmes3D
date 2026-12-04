@@ -18,6 +18,8 @@ import type { LightPuzzleDef } from '../light/index.ts';
 import { SHAPES, checkShadow, parseShadow, shadowSearch, solveShadow, startState } from '../shadow/index.ts';
 import type { ShadowObjectDef, ShadowPuzzleDef, Wall } from '../shadow/index.ts';
 import { generateMobile } from '../mobile/index.ts';
+import { parseSlide, slide, solveSlide, startSlide } from '../slide/index.ts';
+import type { SlideDir, SlidePuzzleDef } from '../slide/index.ts';
 import type { MobileGenOptions, MobilePuzzleDef } from '../mobile/index.ts';
 
 export type Rng = () => number;
@@ -490,9 +492,58 @@ export function generateMobiles(rnd: Rng, tier: Tier): MobilePuzzleDef | null {
   return generateMobile(rnd, MOBILE_TIERS[tier]!, 'echo-mobiles');
 }
 
+// ── Glisse ────────────────────────────────────────────────────────────────
+
+const SLIDE_TIERS = [
+  { w: 5, h: 5, stones: 0, pillars: 3, holes: 0, deflect: 0, cracks: 0, min: 2, max: 4 },
+  { w: 6, h: 6, stones: 1, pillars: 4, holes: 1, deflect: 1, cracks: 0, min: 4, max: 7 },
+  { w: 7, h: 6, stones: 1, pillars: 5, holes: 1, deflect: 1, cracks: 1, min: 6, max: 10 },
+] as const;
+
+/**
+ * Un plateau tiré au hasard (piliers, pierres, trous, déflecteurs, glace fêlée), gardé s'il se
+ * résout dans la fourchette voulue ; en moyenne et en grande taille, la solution doit se servir
+ * de ce qui fait le sel du langage (une autre pierre comme appui, un déflecteur).
+ */
+export function generateSlide(rnd: Rng, tier: Tier): SlidePuzzleDef | null {
+  const T = SLIDE_TIERS[tier];
+  const g: string[] = new Array(T.w * T.h).fill('.');
+  const free = () => {
+    for (;;) {
+      const i = Math.floor(rnd() * g.length);
+      if (g[i] === '.') return i;
+    }
+  };
+  g[free()] = '*';
+  g[free()] = 'G';
+  for (let i = 0; i < T.stones; i++) g[free()] = 'ABCD'[i]!;
+  for (let i = 0; i < T.pillars; i++) g[free()] = '#';
+  for (let i = 0; i < T.holes; i++) g[free()] = 'x';
+  for (let i = 0; i < T.deflect; i++) g[free()] = rnd() < 0.5 ? '/' : '\\';
+  for (let i = 0; i < T.cracks; i++) g[free()] = '~';
+  const rows: string[] = [];
+  for (let y = 0; y < T.h; y++) rows.push(g.slice(y * T.w, y * T.w + T.w).join(' '));
+  const def: SlidePuzzleDef = { id: 'echo-glisse', grid: rows.join('\n') };
+  const p = parseSlide(def);
+  const r = solveSlide(p, startSlide(p), 20_000);
+  if (r.minMoves === null || r.minMoves < T.min || r.minMoves > T.max) return null;
+  if (tier > 0) {
+    // la solution se sert d'une autre pierre, ou d'un déflecteur
+    let s = startSlide(p);
+    let used = false;
+    for (const m of r.path!) {
+      const step = slide(p, s, m.stone, m.dir as SlideDir)!;
+      if (m.stone > 0 || step.path.some((c) => p.cells[c]!.kind === 'deflector')) used = true;
+      s = step.state;
+    }
+    if (!used) return null;
+  }
+  return def;
+}
+
 // ── l'appel commun ────────────────────────────────────────────────────────
 
-export type EchoKind = 'lumiere' | 'pliage' | 'ombres' | 'inclinaison' | 'racines' | 'vases' | 'mobiles';
+export type EchoKind = 'lumiere' | 'pliage' | 'ombres' | 'inclinaison' | 'racines' | 'vases' | 'mobiles' | 'glisse';
 
 export type EchoDef =
   | { kind: 'racines'; def: RootPuzzleDef }
@@ -501,7 +552,8 @@ export type EchoDef =
   | { kind: 'pliage'; def: FoldPuzzleDef }
   | { kind: 'lumiere'; def: LightPuzzleDef }
   | { kind: 'ombres'; def: ShadowPuzzleDef }
-  | { kind: 'mobiles'; def: MobilePuzzleDef };
+  | { kind: 'mobiles'; def: MobilePuzzleDef }
+  | { kind: 'glisse'; def: SlidePuzzleDef };
 
 const GENERATORS = {
   racines: generateRoots,
@@ -511,6 +563,7 @@ const GENERATORS = {
   lumiere: generateLight,
   ombres: generateShadow,
   mobiles: generateMobiles,
+  glisse: generateSlide,
 } as const;
 
 /**

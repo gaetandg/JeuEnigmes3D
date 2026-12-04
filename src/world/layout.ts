@@ -357,13 +357,15 @@ export const ECHO_OUTSIDE = { x: -104.5, z: -10, yaw: Math.PI / 2 };
 export const ECHO_ARRIVAL = { x: ECHO.x, z: ECHO.z + 9, yaw: 0 };
 /** la pierre du retour, à côté de l'arrivée */
 export const ECHO_EXIT = { x: ECHO.x + 3.2, z: ECHO.z + 10.2 };
-export type EchoLang = 'lumiere' | 'pliage' | 'ombres' | 'inclinaison' | 'racines' | 'vases' | 'mobiles';
-/** les six alcôves en cercle (la place du sud reste libre : c'est l'arrivée), et ce qui les allume */
-export const ECHO_MODULES: { kind: EchoLang; x: number; z: number; yaw: number; a: number; unlock: string }[] = (
-  [['lumiere', 'tours'], ['pliage', 'grand-pli'], ['ombres', 'cadran'], ['inclinaison', 'grand-plateau'], ['racines', 'racine-mere'], ['vases', 'grande-ecluse'], ['mobiles', 'grand-mobile']] as const
-).map(([kind, unlock], i) => {
-  // sept alcôves sur huit places : celle du sud reste libre (l'arrivée)
-  const a = Math.PI / 2 + ((i + 1) * Math.PI * 2) / 8;
+export type EchoLang = 'lumiere' | 'pliage' | 'ombres' | 'inclinaison' | 'racines' | 'vases' | 'mobiles' | 'glisse';
+/**
+ * Les alcôves en cercle, une par langage (la place du sud reste libre : c'est l'arrivée), et ce
+ * qui les allume. Un lieu nouveau, un langage nouveau : une alcôve de plus, le cercle se resserre.
+ */
+const ECHO_LANGS = [['lumiere', 'tours'], ['pliage', 'grand-pli'], ['ombres', 'cadran'], ['inclinaison', 'grand-plateau'], ['racines', 'racine-mere'], ['vases', 'grande-ecluse'], ['mobiles', 'grand-mobile'], ['glisse', 'grand-lac']] as const;
+export const ECHO_MODULES: { kind: EchoLang; x: number; z: number; yaw: number; a: number; unlock: string }[] = ECHO_LANGS.map(([kind, unlock], i) => {
+  // n alcôves sur n + 1 places : celle du sud reste libre (l'arrivée)
+  const a = Math.PI / 2 + ((i + 1) * Math.PI * 2) / (ECHO_LANGS.length + 1);
   const r = 8.2;
   return { kind, unlock, a, x: ECHO.x + Math.cos(a) * r, z: ECHO.z + Math.sin(a) * r, yaw: Math.atan2(Math.cos(a), Math.sin(a)) };
 });

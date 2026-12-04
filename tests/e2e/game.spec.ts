@@ -1116,3 +1116,28 @@ test('le Grand Lac : de gros blocs sur la glace, qu’on pousse à pied en se te
   expect(map.marks.find((m) => m.id === 'grand-lac')).toMatchObject({ zone: 'givre', state: 'solved', big: true });
   expect(errors).toEqual([]);
 });
+
+test('la Grotte des Échos : le Grand Lac résolu, l’alcôve de la glisse s’allume, ses tables se renouvellent', async ({ page }) => {
+  test.setTimeout(180_000);
+  await boot(page);
+  await page.evaluate(() => window.__game.cheat('upto', 'grand-lac'));
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
+  await page.waitForFunction(() => window.__game.echo().modules.find((m) => m.kind === 'glisse')!.id === 'echo-glisse', null, { timeout: 20_000 });
+  expect((await page.evaluate(() => window.__game.echo())).modules).toHaveLength(8);
+  await page.evaluate(() => {
+    window.__game.view('echo-glisse');
+    window.__game.advance(0.3);
+  });
+  await page.screenshot({ path: 'test-results/echos-glisse.png' });
+  // la table se joue comme celles du lac : une pierre, puis sa flèche
+  expect(await page.evaluate(() => window.__game.hint('echo-glisse'))).not.toBeNull();
+  await page.evaluate(() => window.__game.solve('echo-glisse'));
+  await page.evaluate(() => window.__game.advance(0.5));
+  expect((await page.evaluate(() => window.__game.echo())).modules.find((m) => m.kind === 'glisse')).toMatchObject({ solved: true, count: 1 });
+  await page.evaluate(() => window.__game.advance(3));
+  await page.waitForFunction(() => {
+    const m = window.__game.echo().modules.find((x) => x.kind === 'glisse')!;
+    return m.id !== null && !m.solved;
+  }, null, { timeout: 20_000 });
+  expect(errors).toEqual([]);
+});

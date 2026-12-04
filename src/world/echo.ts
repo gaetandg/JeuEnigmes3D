@@ -16,6 +16,7 @@ export const ECHO_COLORS: Record<EchoLang, string> = {
   racines: '#7fe0b0',
   vases: '#6cc8ff',
   mobiles: '#f0a8d8',
+  glisse: '#bff3ff',
 };
 
 const CRYSTALS = 360;
@@ -88,6 +89,12 @@ function emblemGeometry(kind: EchoLang): THREE.BufferGeometry {
       const a = new THREE.SphereGeometry(0.11, 10, 8).translate(-0.3, -0.16, 0);
       const b = new THREE.SphereGeometry(0.16, 10, 8).translate(0.2, -0.2, 0);
       return mergeGeometries([bar.toNonIndexed(), a.toNonIndexed(), b.toNonIndexed()])!;
+    }
+    case 'glisse': {
+      // un palet sur sa glace, penché, et sa trace
+      const puck = new THREE.CylinderGeometry(0.22, 0.24, 0.12, 18).rotateX(0.5);
+      const knob = new THREE.SphereGeometry(0.08, 10, 8).translate(0, 0.1, -0.05);
+      return mergeGeometries([puck.toNonIndexed(), knob.toNonIndexed()])!;
     }
   }
 }
