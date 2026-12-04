@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { playerGround, walkable } from '../world/terrain.ts';
 import type { Colliders } from './colliders.ts';
 
-const EYE = 1.65;
+export const EYE = 1.65;
 const RADIUS = 0.35;
 const WALK = 4.2;
 const RUN = 7.5;

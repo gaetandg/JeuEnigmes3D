@@ -58,6 +58,12 @@ export function exposeDebugApi(game: Game): void {
       game.cameraOverride = { pos: new THREE.Vector3(px, py, pz), target: new THREE.Vector3(tx, ty, tz) };
     },
     freeCamera: () => (game.cameraOverride = null),
+    /** où regarde la caméra, et pourquoi (diagnostic des tests) */
+    cameraState: () => {
+      const c = game.camera.position;
+      const d = game.camera.getWorldDirection(new THREE.Vector3());
+      return { x: c.x, y: c.y, z: c.z, dx: d.x, dy: d.y, dz: d.z, override: !!game.cameraOverride, busy: game.busy };
+    },
     hovered: () => game.hoveredPiece(),
     drawCalls: () => game.lastDrawCalls,
     ended: () => game.ended,
@@ -121,9 +127,11 @@ export function exposeDebugApi(game: Game): void {
     balloon: () => ({ visible: game.balloon.group.visible, at: game.balloonAt, flying: !!game.flight, hovered: game.hoveredBalloon, givre: !!game.save.givre, y: game.balloon.group.position.y }),
     startFlight: () => game.startFlight(),
     /** la lunette : y regarder, en sortir, savoir si l'on y est */
-    startScope: () => game.startScope(),
+    startScope: (from: 'phare' | 'atlas' = 'phare') => game.startScope(from),
     endScope: () => game.endScope(),
     scope: () => !!game.scope,
+    /** l'Atlas : visité, en voyage par la lunette, nuit, tracé du Grand Atlas, constellations */
+    atlas: () => game.atlasInfo(),
     aimBalloon: () => game.aimAtBalloon(),
     /** la musique : réglage, lieu, morceau entendu, silence entre deux passages, musique générée */
     music: () => game.audio.musicState(),

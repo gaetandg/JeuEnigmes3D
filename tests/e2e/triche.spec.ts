@@ -48,7 +48,7 @@ test('mode test : valider ce qui précède une énigme, puis jusqu\'à une autre
       return window.__game.hoveredNote() === 'mer';
     }, null, { timeout: 15_000 })
     .then(() => true, () => false);
-  expect(aimed, JSON.stringify(await page.evaluate(() => ({ p: window.__game.player(), note: window.__game.hoveredNote(), piece: window.__game.hovered() })))).toBe(true);
+  expect(aimed, JSON.stringify(await page.evaluate(() => ({ p: window.__game.player(), note: window.__game.hoveredNote(), piece: window.__game.hovered(), cam: window.__game.cameraState() })))).toBe(true);
   await page.mouse.down();
   await page.mouse.up();
   await expect(page.locator('.note-card')).toBeVisible();
@@ -429,8 +429,8 @@ test('menu triche : les solutions de toutes les énigmes, en texte, l’énigme 
   await page.locator('[data-cheat="target"]').selectOption('p6');
   await page.locator('details.solutions > summary').click();
   const list = page.locator('.sol-list');
-  await expect(list.locator('.sol-item')).toHaveCount(104, { timeout: 15_000 });
-  await expect(list.locator('h4')).toHaveCount(10);
+  await expect(list.locator('.sol-item')).toHaveCount(113, { timeout: 15_000 });
+  await expect(list.locator('h4')).toHaveCount(11);
   await expect(list.locator('.sol-item[data-id="p6"]')).toContainText('rabattre la droite sur la gauche (clic droit)');
   await expect(list.locator('.sol-item.current')).toHaveAttribute('data-id', 'p6');
   await page.locator('[data-cheat="target"]').selectOption('m1');
@@ -560,6 +560,32 @@ test('la fin du Grand Lac : le lac chante, l’aurore s’allume, et l’on repr
   await expect(page.locator('.journal-list')).toContainText('le lac se met à chanter');
   const p = await page.evaluate(() => window.__game.player());
   expect(Math.hypot(p.x - 40, p.z + 626)).toBeLessThan(2);
+  expect(errors).toEqual([]);
+});
+
+test('la fin de l’Atlas : le ciel se relie au-dessus de l’île, et l’on reprend au bord de la place', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('keep')) localStorage.clear();
+  });
+  await page.goto('./?debug');
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
+  await page.locator('[data-action="start"]').click();
+  await page.evaluate(() => {
+    window.__game.cheat('before', 'grand-atlas');
+    window.__game.solve('grand-atlas');
+  });
+  expect((await page.evaluate(() => window.__game.atlas())).end).toBe(true);
+  await page.evaluate(() => window.__game.advance(9));
+  await page.screenshot({ path: 'test-results/atlas-fin.png' });
+  await page.evaluate(() => window.__game.advance(6));
+  expect((await page.evaluate(() => window.__game.atlas())).end).toBe(false);
+  await expect(page.locator('.finale')).toHaveCount(0);
+  await expect(page.locator('.journal-list')).toContainText('toutes les cartes');
+  const p = await page.evaluate(() => window.__game.player());
+  expect(Math.hypot(p.x + 260, p.z + 535)).toBeLessThan(2);
   expect(errors).toEqual([]);
 });
 

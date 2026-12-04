@@ -30,7 +30,7 @@ test.beforeEach(async ({ page }) => {
 test('le jeu démarre sans erreur et seul le premier panneau est allumé', async ({ page }) => {
   await boot(page);
   const panels = await page.evaluate(() => window.__game.panels());
-  expect(panels).toHaveLength(104);
+  expect(panels).toHaveLength(113);
   expect(panels.filter((p) => p.powered && !p.id.startsWith('eclat-')).map((p) => p.id)).toEqual(['a1']);
   await page.screenshot({ path: 'test-results/depart.png' });
   expect(errors).toEqual([]);
@@ -1123,7 +1123,7 @@ test('la Grotte des Échos : le Grand Lac résolu, l’alcôve de la glisse s’
   await page.evaluate(() => window.__game.cheat('upto', 'grand-lac'));
   await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
   await page.waitForFunction(() => window.__game.echo().modules.find((m) => m.kind === 'glisse')!.id === 'echo-glisse', null, { timeout: 20_000 });
-  expect((await page.evaluate(() => window.__game.echo())).modules).toHaveLength(8);
+  expect((await page.evaluate(() => window.__game.echo())).modules).toHaveLength(9);
   await page.evaluate(() => {
     window.__game.view('echo-glisse');
     window.__game.advance(0.3);
@@ -1137,6 +1137,131 @@ test('la Grotte des Échos : le Grand Lac résolu, l’alcôve de la glisse s’
   await page.evaluate(() => window.__game.advance(3));
   await page.waitForFunction(() => {
     const m = window.__game.echo().modules.find((x) => x.kind === 'glisse')!;
+    return m.id !== null && !m.solved;
+  }, null, { timeout: 20_000 });
+  expect(errors).toEqual([]);
+});
+
+test('l’Atlas des étoiles : par la lunette, une île de nuit ; un pupitre se trace d’un seul trait ; et le retour', async ({ page }) => {
+  test.setTimeout(240_000);
+  await boot(page);
+  await page.evaluate(() => sessionStorage.setItem('keep', '1'));
+  await page.evaluate(() => window.__game.cheat('upto', 'grand-lac'));
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
+  // dans la lunette du phare : d'abord l'île de givre, puis le regard monte vers l'île de nuit…
+  await page.evaluate(() => {
+    window.__game.teleport(1.5, -112, 0, 0);
+    window.__game.startScope('phare');
+    window.__game.advance(4);
+  });
+  expect(await page.evaluate(() => window.__game.scope())).toBe(true);
+  await page.screenshot({ path: 'test-results/atlas-lunette.png' });
+  // … et l'on s'y envole, sans fondu
+  await page.evaluate(() => window.__game.advance(2.4));
+  expect((await page.evaluate(() => window.__game.atlas())).trip).toBe('atlas');
+  await page.evaluate(() => window.__game.advance(3));
+  await page.screenshot({ path: 'test-results/atlas-envol.png' });
+  await page.evaluate(() => window.__game.advance(3.5));
+  const a = await page.evaluate(() => window.__game.atlas());
+  expect(a).toMatchObject({ visited: true, trip: null, night: 1 });
+  const p = await page.evaluate(() => window.__game.player());
+  expect(Math.hypot(p.x + 260, p.z + 527)).toBeLessThan(1);
+  expect(p.y).toBeGreaterThan(195);
+  await page.screenshot({ path: 'test-results/atlas-arrivee.png' });
+  // la carte du gardien : le médaillon de l'Atlas, huit pupitres et le Grand Atlas
+  const map = await page.evaluate(() => window.__game.map());
+  expect(map.atlas).toBe(true);
+  expect(map.marks.filter((m) => m.zone === 'atlas')).toHaveLength(9);
+  // e1 : partir de a, c'est se perdre ; le tracé rougit puis se défait
+  await page.evaluate(() => {
+    window.__game.view('e1');
+    window.__game.advance(0.3);
+  });
+  expect((await page.evaluate(() => window.__game.panels())).find((x) => x.id === 'e1')!.powered).toBe(true);
+  for (const k of [4, 0, 1]) expect(await page.evaluate((k) => window.__game.interact('e1', k), k)).toBe('ok');
+  expect(await page.evaluate(() => window.__game.interact('e1', 4))).toBe('denied'); // pas de fil b—e
+  await page.evaluate(() => window.__game.advance(2));
+  expect(await page.evaluate(() => window.__game.state('e1'))).toEqual([]);
+  // clic droit : on revient d'un fil
+  for (const k of [1, 0]) await page.evaluate((k) => window.__game.interact('e1', k), k);
+  await page.evaluate(() => window.__game.interact('e1', 0, true));
+  expect(await page.evaluate(() => window.__game.state('e1'))).toEqual([1]);
+  // l'aide montre une étoile ; puis le bon tracé, d'un seul trait
+  expect(await page.evaluate(() => window.__game.hint('e1'))).not.toBeNull();
+  for (const k of [0, 4, 3, 2, 0, 3]) expect(await page.evaluate((k) => window.__game.interact('e1', k), k)).toBe('ok');
+  await page.evaluate(() => window.__game.advance(1));
+  expect((await page.evaluate(() => window.__game.panels())).find((x) => x.id === 'e1')!.solved).toBe(true);
+  await page.screenshot({ path: 'test-results/atlas-e1.png' });
+  // les lunes : une étoile marquée ne s'allume qu'à son tour (e6 : f, puis e)
+  await page.evaluate(() => {
+    window.__game.cheat('before', 'e6');
+    window.__game.view('e6');
+  });
+  expect(await page.evaluate(() => window.__game.interact('e6', 4))).toBe('denied');
+  // la lunette jumelle ramène sur la galerie du phare, et le jour revient
+  await page.evaluate(() => {
+    window.__game.startScope('atlas');
+    window.__game.advance(4);
+  });
+  expect((await page.evaluate(() => window.__game.atlas())).trip).toBe('phare');
+  await page.evaluate(() => window.__game.advance(6.5));
+  const back = await page.evaluate(() => window.__game.player());
+  expect(Math.hypot(back.x, back.z + 112)).toBeLessThan(4.5);
+  expect(back.y).toBeGreaterThan(50);
+  expect((await page.evaluate(() => window.__game.atlas())).night).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('le Grand Atlas : on touche une pierre, puis l’on marche de pierre en pierre le long des fils', async ({ page }) => {
+  test.setTimeout(180_000);
+  await boot(page);
+  await page.evaluate(() => window.__game.cheat('before', 'grand-atlas'));
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
+  const stars = (await page.evaluate(() => window.__game.atlas())).stars;
+  expect(stars).toHaveLength(13);
+  await page.evaluate(() => {
+    window.__game.view('grand-atlas');
+    window.__game.advance(0.3);
+  });
+  await page.screenshot({ path: 'test-results/grand-atlas-plan.png' });
+  const near = async (i: number) => {
+    await page.evaluate(([x, z]) => {
+      window.__game.teleport(x! + 0.9, z! + 0.4, 0, -0.2);
+      window.__game.advance(0.15);
+    }, [stars[i]!.x, stars[i]!.z]);
+  };
+  // h (la première lune) : on la touche pour commencer
+  await near(7);
+  expect(await page.evaluate(() => window.__game.interact('grand-atlas', 7))).toBe('ok');
+  // marcher jusqu'à une pierre sans fil ne trace rien
+  await near(4);
+  expect((await page.evaluate(() => window.__game.atlas())).path).toEqual([7]);
+  const path = [7, 8, 9, 5, 2, 3, 4, 6, 3, 2, 5, 1, 0, 7, 10, 11, 12, 8, 5];
+  for (const i of path.slice(1)) await near(i);
+  expect((await page.evaluate(() => window.__game.atlas())).path).toEqual(path);
+  expect((await page.evaluate(() => window.__game.panels())).find((x) => x.id === 'grand-atlas')!.solved).toBe(true);
+  await page.screenshot({ path: 'test-results/grand-atlas-trace.png' });
+  expect(errors).toEqual([]);
+});
+
+test('la Grotte des Échos : le Grand Atlas tracé, l’alcôve de l’Atlas s’allume, ses cartes se renouvellent', async ({ page }) => {
+  test.setTimeout(180_000);
+  await boot(page);
+  await page.evaluate(() => window.__game.cheat('upto', 'grand-atlas'));
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
+  await page.waitForFunction(() => window.__game.echo().modules.find((m) => m.kind === 'atlas')!.id === 'echo-atlas', null, { timeout: 20_000 });
+  await page.evaluate(() => {
+    window.__game.view('echo-atlas');
+    window.__game.advance(0.3);
+  });
+  await page.screenshot({ path: 'test-results/echos-atlas.png' });
+  expect(await page.evaluate(() => window.__game.hint('echo-atlas'))).not.toBeNull();
+  await page.evaluate(() => window.__game.solve('echo-atlas'));
+  await page.evaluate(() => window.__game.advance(0.5));
+  expect((await page.evaluate(() => window.__game.echo())).modules.find((m) => m.kind === 'atlas')).toMatchObject({ solved: true, count: 1 });
+  await page.evaluate(() => window.__game.advance(3));
+  await page.waitForFunction(() => {
+    const m = window.__game.echo().modules.find((x) => x.kind === 'atlas')!;
     return m.id !== null && !m.solved;
   }, null, { timeout: 20_000 });
   expect(errors).toEqual([]);

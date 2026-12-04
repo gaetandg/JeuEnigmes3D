@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Perlin2D, clamp, lerp, smoothstep } from './noise.ts';
-import { ATELIER, BUBBLE, CAVE, ECHO, FLATS, GARDEN, GARDEN_Y, LIGHTHOUSE, OBS, PATHS, PHARE, PLATEAUS, PLAZA, SKY, caveEdge, skyEdge, GALLERY, GIVRE, givreEdge } from './layout.ts';
+import { ATELIER, BUBBLE, CAVE, ECHO, FLATS, GARDEN, GARDEN_Y, LIGHTHOUSE, OBS, PATHS, PHARE, PLATEAUS, PLAZA, SKY, caveEdge, skyEdge, GALLERY, GIVRE, givreEdge, ATLAS, atlasEdge } from './layout.ts';
 
 const noise = new Perlin2D(7);
 const ISLAND_CENTER = { x: 0, z: -15 };
@@ -138,6 +138,7 @@ export type Surface = 'grass' | 'sand' | 'path' | 'stone' | 'water' | 'snow' | '
 export function surfaceAt(x: number, z: number): Surface {
   if (inCave(x, z) || inEcho(x, z) || inObservatory(x, z)) return 'stone';
   if (inBubble(x, z)) return 'sand';
+  if (inAtlas(x, z)) return Math.hypot(x - ATLAS.x, z - ATLAS.z) < 21 ? 'stone' : 'grass';
   const dg = Math.hypot(x - GIVRE.x, z - GIVRE.z);
   if (dg < GIVRE.r + 12) return dg < GIVRE.lake ? 'ice' : 'snow';
   const h = heightAt(x, z);
@@ -197,6 +198,9 @@ export function walkable(x: number, z: number): boolean {
 }
 
 function groundHeight(x: number, z: number): number {
+  // l'Atlas des étoiles : une île de nuit, très haut ; une grande place plate au milieu
+  const da = Math.hypot(x - ATLAS.x, z - ATLAS.z);
+  if (da < ATLAS.r + 8 && da < atlasEdge(Math.atan2(z - ATLAS.z, x - ATLAS.x))) return atlasHeight(x, z, da);
   // l'Île du Ciel : un sol presque plat, très haut ; hors de son disque, c'est le vide
   // (la mer en dessous), où le joueur ne peut pas avancer, comme au bord de l'eau
   const ds = Math.hypot(x - SKY.x, z - SKY.z);
@@ -244,6 +248,17 @@ export function givreHeight(x: number, z: number, d: number): number {
   const h = lakeY + (land - lakeY) * shore;
   // la falaise : on tombe dans la mer
   return h - smoothstep(edge - 5, edge, d) * (h + 2.5);
+}
+
+/** le relief de l'Atlas : la grande place plate, une prairie qui ondule à peine autour */
+function atlasHeight(x: number, z: number, d: number): number {
+  return ATLAS.y + (noise.noise(x * 0.08, z * 0.08) * 0.45 + 0.25) * smoothstep(21, 26, d);
+}
+
+/** Sur l'île de l'Atlas (jusqu'à son bord). */
+export function inAtlas(x: number, z: number): boolean {
+  const d = Math.hypot(x - ATLAS.x, z - ATLAS.z);
+  return d < ATLAS.r + 8 && d < atlasEdge(Math.atan2(z - ATLAS.z, x - ATLAS.x));
 }
 
 function skyHeight(x: number, z: number, ds: number): number {

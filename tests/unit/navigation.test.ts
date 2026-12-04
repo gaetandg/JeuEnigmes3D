@@ -7,7 +7,10 @@ import {
   CAVE, CAVE_ARRIVAL, CAVE_LIFT, DEEP_LIFT, ROOT_PANELS, RACINE_MERE, caveEdge, MAP_TABLE,
   BUBBLE, BUBBLE_ARRIVAL, BUBBLE_LIFT, BEACH_STONE, VASE_PANELS, GRANDE_ECLUSE,
   OBS, OBS_ARRIVAL, OBS_EXIT, MOBILE_PANELS, GRAND_MOBILE, LIGHTHOUSE_DOOR, DOOR_OUTSIDE,
+  ATLAS, ATLAS_ARRIVAL, ATLAS_CELL, ATLAS_PLAN, ATLAS_SCOPE, GRAND_ATLAS, STAR_PANELS, atlasEdge,
 } from '../../src/world/layout.ts';
+import { parseAtlas } from '../../src/core/atlas/index.ts';
+import { ZONE10_GRAND } from '../../src/puzzles/zone10.ts';
 import { buildObservatory } from '../../src/world/observatory.ts';
 import { buildGates, buildLighthouse, buildPlaza, buildVegetation, buildWalls } from '../../src/world/props.ts';
 import { buildAtelier } from '../../src/world/atelier.ts';
@@ -30,6 +33,12 @@ import { buildBubble } from '../../src/world/bubble.ts';
  * portes fermées bloquent bien le passage.
  */
 const RADIUS = 0.35;
+/** les pierres du Grand Atlas, à même la place (rangée 0 au nord, comme dans AtlasView) */
+const GRAND = parseAtlas(ZONE10_GRAND);
+const GRAND_STONES = GRAND.stars.map((s) => ({
+  x: GRAND_ATLAS.x + (s.x - (GRAND.width - 1) / 2) * ATLAS_CELL,
+  z: GRAND_ATLAS.z - ((GRAND.height - 1) / 2 - s.y) * ATLAS_CELL,
+}));
 const STEP = 0.6;
 const MAX_SLOPE = 1.6;
 
@@ -61,6 +70,11 @@ function world(open: Set<string>) {
   buildObservatory(c);
   for (const s of MOBILE_PANELS) c.addCircle(s.x, s.z, 0.75);
   c.addCircle(GRAND_MOBILE.x, GRAND_MOBILE.z + 3.2, 0.5);
+  // l'Atlas : pupitres, plan, lunette, pierres levées du Grand Atlas
+  for (const s of STAR_PANELS) c.addCircle(s.x, s.z, 0.45);
+  c.addCircle(ATLAS_PLAN.x, ATLAS_PLAN.z, 0.45);
+  c.addCircle(ATLAS_SCOPE.x, ATLAS_SCOPE.z, 0.7);
+  for (const s of GRAND_STONES) c.addCircle(s.x, s.z, 0.5);
   for (const n of NOTES) c.addCircle(n.x, n.z, 0.3);
   // index spatial des cercles
   const B = 4;
@@ -147,7 +161,7 @@ describe('navigation — on peut marcher jusqu\'à chaque énigme', () => {
   });
 
   it('chaque billet du gardien (lore) et la pierre d\'envol au pied du phare', () => {
-    expect(NOTES.filter((n) => !['ciel', 'racines', 'bulle', 'observatoire', 'givre'].includes(n.zone) && !reach(n.x, n.z)).map((n) => n.id)).toEqual([]);
+    expect(NOTES.filter((n) => !['ciel', 'racines', 'bulle', 'observatoire', 'givre', 'atlas'].includes(n.zone) && !reach(n.x, n.z)).map((n) => n.id)).toEqual([]);
     // la porte du phare (zone 8) et l'endroit où l'on ressort
     expect(reach(LIGHTHOUSE_DOOR.x, LIGHTHOUSE_DOOR.z)).toBe(true);
     expect(reach(DOOR_OUTSIDE.x, DOOR_OUTSIDE.z)).toBe(true);
@@ -346,6 +360,32 @@ describe("navigation — l'Observatoire", () => {
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
       expect(reach(OBS.x + Math.cos(a) * (OBS.r + 2), OBS.z + Math.sin(a) * (OBS.r + 2))).toBe(false);
+    }
+  });
+});
+
+describe("navigation — l'Atlas des étoiles", () => {
+  const reach = explore(ALL_GATES, ATLAS_ARRIVAL, { x0: ATLAS.x - 52, z0: ATLAS.z - 52, size: 104 });
+  it("depuis l'arrivée : chaque pupitre, le plan, chaque pierre du Grand Atlas, les billets et la lunette", () => {
+    const missing: string[] = [];
+    for (const s of STAR_PANELS) {
+      const p = standPoint(s, 1.5);
+      if (!reach(p.x, p.z)) missing.push(s.id);
+    }
+    if (!reach(ATLAS_PLAN.x, ATLAS_PLAN.z + 1.5)) missing.push('plan');
+    // une pierre compte quand on arrive à moins d'un mètre et demi
+    GRAND_STONES.forEach((s, i) => {
+      if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => reach(s.x + dx! * 1.05, s.z + dz! * 1.05))) missing.push(`pierre ${i}`);
+    });
+    for (const n of NOTES.filter((m) => m.zone === 'atlas')) if (!reach(n.x, n.z)) missing.push(n.id);
+    if (!reach(ATLAS_SCOPE.x - 1.2, ATLAS_SCOPE.z)) missing.push('lunette');
+    expect(missing).toEqual([]);
+  });
+  it("contrôle : on ne tombe pas de l'île", () => {
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const r = atlasEdge(a) + 3;
+      expect(reach(ATLAS.x + Math.cos(a) * r, ATLAS.z + Math.sin(a) * r)).toBe(false);
     }
   });
 });

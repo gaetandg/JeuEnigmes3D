@@ -9,8 +9,9 @@ import { checkRoots, parseRoots, solveRoots } from '../../src/core/roots/index.t
 import { isSolved as vasesSolved, parseVases, solveVases } from '../../src/core/vases/index.ts';
 import { isSolved as mobileSolved, parseMobile, solveMobile } from '../../src/core/mobile/index.ts';
 import { isSolved as slideSolved, parseSlide, solveSlide, startSlide } from '../../src/core/slide/index.ts';
+import { isComplete, parseAtlas, solveAtlas, startAtlas } from '../../src/core/atlas/index.ts';
 
-const KINDS: EchoKind[] = ['lumiere', 'pliage', 'ombres', 'inclinaison', 'racines', 'vases', 'mobiles', 'glisse'];
+const KINDS: EchoKind[] = ['lumiere', 'pliage', 'ombres', 'inclinaison', 'racines', 'vases', 'mobiles', 'glisse', 'atlas'];
 const TIERS: Tier[] = [0, 1, 2];
 
 /** Chaque énigme générée : pas résolue au départ, une solution (unique), atteignable. */
@@ -70,6 +71,14 @@ function validate(e: EchoDef): { moves: number } {
       expect(r.minMoves).not.toBeNull();
       return { moves: r.minMoves! };
     }
+    case 'atlas': {
+      const p = parseAtlas(e.def);
+      expect(isComplete(p, startAtlas(p))).toBe(false);
+      const r = solveAtlas(p);
+      expect(r.path).not.toBeNull();
+      // la longueur du tracé : un fil par pas (les doubles comptent deux fois)
+      return { moves: r.path!.length - 1 };
+    }
   }
 }
 
@@ -95,7 +104,7 @@ describe('Grotte des Échos : énigmes tirées au hasard', () => {
   }
 
   it('plus grande, plus longue : la difficulté monte avec la taille', () => {
-    for (const kind of ['vases', 'inclinaison', 'ombres', 'glisse'] as EchoKind[]) {
+    for (const kind of ['vases', 'inclinaison', 'ombres', 'glisse', 'atlas'] as EchoKind[]) {
       const avg = (tier: Tier) => {
         let sum = 0;
         for (let seed = 1; seed <= 6; seed++) sum += validate(generateEcho(kind, tier, seed * 37)!).moves;

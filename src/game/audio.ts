@@ -7,7 +7,7 @@ import type { MusicMode, MusicPlace } from './music.ts';
  * Le contexte audio ne démarre qu'après un geste du joueur (règle des navigateurs).
  */
 /** Zones de l'île : chacune a sa tonalité. */
-export type Zone = 'jardin' | 'atelier' | 'cloitre' | 'phare' | 'ciel' | 'racines' | 'bulle' | 'givre';
+export type Zone = 'jardin' | 'atelier' | 'cloitre' | 'phare' | 'ciel' | 'racines' | 'bulle' | 'givre' | 'atlas';
 
 const ZONE_SCALES: Record<Zone, { root: number; steps: number[] }> = {
   jardin: { root: 261.63, steps: [0, 2, 4, 7, 9] }, // do, pentatonique majeure : lumineux
@@ -18,6 +18,7 @@ const ZONE_SCALES: Record<Zone, { root: number; steps: number[] }> = {
   racines: { root: 146.83, steps: [0, 1, 5, 7, 8] }, // ré grave, phrygien : souterrain
   bulle: { root: 329.63, steps: [0, 2, 4, 6, 8] }, // mi, gamme par tons : en suspension, sous l'eau
   givre: { root: 329.63, steps: [0, 2, 4, 7, 11] }, // mi, majeur septième, très haut : cristallin
+  atlas: { root: 277.18, steps: [0, 2, 5, 7, 9] }, // do dièse, pentatonique suspendue : la nuit claire
 };
 
 export class Audio {
@@ -698,6 +699,27 @@ export class Audio {
     this.tone(120, t, 0.12, 0.1, 'triangle', false);
     this.tone(1567.98, t + 0.01, 1.4, 0.04, 'sine');
     this.tone(2349.32, t + 0.01, 0.6, 0.015, 'sine');
+  }
+
+  /** Un fil d'étoiles se trace : une note de célesta, qui monte avec la longueur du tracé. */
+  starNote(n: number): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const steps = [0, 2, 5, 7, 9];
+    const k = Math.max(0, n - 1);
+    const f = 554.37 * 2 ** ((steps[k % 5]! + 12 * Math.min(2, Math.floor(k / 5))) / 12);
+    const t = ctx.currentTime;
+    this.tone(f, t, 1.4, 0.07, 'sine');
+    this.tone(f * 2, t, 0.5, 0.025, 'triangle');
+    this.tone(f * 3, t + 0.02, 0.25, 0.01, 'sine');
+  }
+
+  /** Le tracé se défait : une pluie de notes qui descend. */
+  starUnravel(): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    [1318.5, 1108.73, 932.33, 783.99, 659.25].forEach((f, i) => this.tone(f, t + i * 0.06, 0.5, 0.04, 'sine'));
   }
 
   /** Un cristal s'allume : une note de carillon propre à sa couleur. */

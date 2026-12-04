@@ -21,6 +21,8 @@ import { generateMobile } from '../mobile/index.ts';
 import { parseSlide, slide, solveSlide, startSlide } from '../slide/index.ts';
 import type { SlideDir, SlidePuzzleDef } from '../slide/index.ts';
 import type { MobileGenOptions, MobilePuzzleDef } from '../mobile/index.ts';
+import { generateAtlas } from '../atlas/index.ts';
+import type { AtlasGenOptions, AtlasPuzzleDef } from '../atlas/index.ts';
 
 export type Rng = () => number;
 /** 0 : petite ; 1 : moyenne ; 2 : grande */
@@ -541,9 +543,22 @@ export function generateSlide(rnd: Rng, tier: Tier): SlidePuzzleDef | null {
   return def;
 }
 
+// ── Atlas ─────────────────────────────────────────────────────────────────
+
+const ATLAS_TIERS: AtlasGenOptions[] = [
+  { w: 3, h: 3, stars: 6, threads: [5, 7], comets: 0, doubles: 0, orders: 0, maxSuccess: 0.6 },
+  { w: 4, h: 3, stars: 7, threads: [7, 9], comets: 1, doubles: 1, orders: 0, maxSuccess: 0.3 },
+  { w: 4, h: 4, stars: 9, threads: [10, 12], comets: 1, doubles: 1, orders: 2, maxSuccess: 0.12 },
+];
+
+/** Une carte d'étoiles tracée au hasard (comètes, fils doubles, lunes selon la taille). */
+export function generateStars(rnd: Rng, tier: Tier): AtlasPuzzleDef | null {
+  return generateAtlas(rnd, ATLAS_TIERS[tier]!, 'echo-atlas')?.def ?? null;
+}
+
 // ── l'appel commun ────────────────────────────────────────────────────────
 
-export type EchoKind = 'lumiere' | 'pliage' | 'ombres' | 'inclinaison' | 'racines' | 'vases' | 'mobiles' | 'glisse';
+export type EchoKind = 'lumiere' | 'pliage' | 'ombres' | 'inclinaison' | 'racines' | 'vases' | 'mobiles' | 'glisse' | 'atlas';
 
 export type EchoDef =
   | { kind: 'racines'; def: RootPuzzleDef }
@@ -553,7 +568,8 @@ export type EchoDef =
   | { kind: 'lumiere'; def: LightPuzzleDef }
   | { kind: 'ombres'; def: ShadowPuzzleDef }
   | { kind: 'mobiles'; def: MobilePuzzleDef }
-  | { kind: 'glisse'; def: SlidePuzzleDef };
+  | { kind: 'glisse'; def: SlidePuzzleDef }
+  | { kind: 'atlas'; def: AtlasPuzzleDef };
 
 const GENERATORS = {
   racines: generateRoots,
@@ -564,6 +580,7 @@ const GENERATORS = {
   ombres: generateShadow,
   mobiles: generateMobiles,
   glisse: generateSlide,
+  atlas: generateStars,
 } as const;
 
 /**

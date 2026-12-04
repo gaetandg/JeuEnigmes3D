@@ -17,6 +17,7 @@ export const ECHO_COLORS: Record<EchoLang, string> = {
   vases: '#6cc8ff',
   mobiles: '#f0a8d8',
   glisse: '#bff3ff',
+  atlas: '#a9b8ff',
 };
 
 const CRYSTALS = 360;
@@ -89,6 +90,18 @@ function emblemGeometry(kind: EchoLang): THREE.BufferGeometry {
       const a = new THREE.SphereGeometry(0.11, 10, 8).translate(-0.3, -0.16, 0);
       const b = new THREE.SphereGeometry(0.16, 10, 8).translate(0.2, -0.2, 0);
       return mergeGeometries([bar.toNonIndexed(), a.toNonIndexed(), b.toNonIndexed()])!;
+    }
+    case 'atlas': {
+      // une étoile à cinq branches, un peu épaisse
+      const sh = new THREE.Shape();
+      for (let k = 0; k < 10; k++) {
+        const r = k % 2 === 0 ? 0.32 : 0.13;
+        const a = Math.PI / 2 + (k * Math.PI) / 5;
+        if (k === 0) sh.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else sh.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      sh.closePath();
+      return new THREE.ExtrudeGeometry(sh, { depth: 0.08, bevelEnabled: false }).translate(0, 0, -0.04);
     }
     case 'glisse': {
       // un palet sur sa glace, penché, et sa trace
