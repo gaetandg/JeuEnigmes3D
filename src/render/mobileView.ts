@@ -20,9 +20,14 @@ export interface MobilePlacement {
   drop: number;
   /** 'station' : un portique ; 'grand' : il pend du plafond, très haut */
   kind: 'station' | 'grand';
+  /** 'grand' : la hauteur du plafond où il est accroché */
+  ceiling?: number;
 }
 
 /** Couleur de chaque poids (1 à 4) : du galet clair à la pierre sombre. */
+
+/** le Grand Mobile : sa tige de laiton s'arrête à cette hauteur au-dessus de la barre du haut */
+const HANG = 1.1;
 
 interface Bar {
   group: THREE.Group;
@@ -117,6 +122,20 @@ export class MobileView implements PuzzleView {
       const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.12, 10), stoneMaterial('#9a8f86'));
       foot.position.set(side, 0.06, 0);
       this.group.add(post, arm, foot);
+    } else {
+      // accroché au sommet du dôme : une rosace, une tige de laiton, un anneau où pend le fil
+      const ceiling = place.ceiling ?? place.top + 4;
+      const brass = new THREE.MeshStandardMaterial({ color: '#c9a45c', roughness: 0.35, metalness: 0.7 });
+      const low = place.top + HANG;
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, ceiling - low, 8), brass);
+      rod.position.set(0, (ceiling + low) / 2, 0);
+      const rose = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.3, 0.14, 16), brass);
+      rose.position.set(0, ceiling - 0.02, 0);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.022, 8, 18), brass);
+      ring.position.set(0, low - 0.06, 0);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), brass);
+      knob.position.set(0, low + 0.04, 0);
+      this.group.add(rod, rose, ring, knob);
     }
     // ── les barres ──
     const rodMat = (b: number) => new THREE.MeshStandardMaterial({ color: b === 0 ? '#8a6a4a' : '#9c7a55', roughness: 0.6, emissive: '#000000' });
@@ -460,7 +479,7 @@ export class MobileView implements PuzzleView {
       const pb = p.bars[b]!;
       if (pb.parent === null) {
         bar.pivot.set(0, this.place.top, 0);
-        line(new THREE.Vector3(0, this.place.top + (grand ? 8 : 0.38), grand ? 0 : 0), bar.pivot);
+        line(new THREE.Vector3(0, this.place.top + (grand ? HANG - 0.14 : 0.38), 0), bar.pivot);
       } else {
         const a = at(pb.parent, pb.at);
         bar.pivot.set(a.x, a.y - this.place.drop, a.z);

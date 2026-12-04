@@ -45,7 +45,16 @@ export function mergeStatic(root: THREE.Object3D): void {
 export function mergeMeshes(meshes: THREE.Mesh[], parent: THREE.Object3D, material: THREE.Material): THREE.Mesh {
   parent.updateMatrixWorld(true);
   const inv = parent.matrixWorld.clone().invert();
-  const geos = meshes.map((o) => o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)));
+  const geos = meshes.map((o) => {
+    // un maillage déjà dans la scène : sa place réelle ; un maillage pas encore rattaché : sa
+    // position, sa rotation, son échelle sont comptées dans le repère du parent
+    if (o.parent) {
+      o.updateMatrixWorld(true);
+      return o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    }
+    o.updateMatrix();
+    return o.geometry.clone().applyMatrix4(o.matrix);
+  });
   for (const o of meshes) o.parent?.remove(o);
   const m = new THREE.Mesh(mergeGeometries(geos, false)!, material);
   parent.add(m);

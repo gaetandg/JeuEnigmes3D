@@ -1,11 +1,97 @@
 import * as THREE from 'three';
-import { OBS, OBS_EXIT } from './layout.ts';
+import { OBS, OBS_BALCONY, OBS_EXIT } from './layout.ts';
 import { stoneMaterial } from './props.ts';
 import { mulberry32 } from './noise.ts';
 import { mergeMeshes } from '../render/merge.ts';
 import type { Colliders } from '../game/colliders.ts';
 
 const WALL_H = 3.6;
+/** hauteur du sommet du dôme au-dessus du plancher (le Grand Mobile y est accroché) */
+export const OBS_APEX_H = WALL_H + (OBS.r + 0.4) * 0.62 - 0.1;
+
+/** Un cylindre d'un point à un autre (pieds de trépied, entretoises). */
+function strut(a: THREE.Vector3, b: THREE.Vector3, r: number, mat: THREE.Material): THREE.Mesh {
+  const d = b.clone().sub(a);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 6), mat);
+  m.position.copy(a).add(b).multiplyScalar(0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  return m;
+}
+
+/**
+ * La lunette du gardien : un trépied de bois, une monture à fourche, un long tube de laiton
+ * cerclé de bagues, un pare-soleil, l'objectif qui luit, un oculaire et une petite lunette
+ * chercheuse ; pointée vers le ciel, à travers le dôme.
+ */
+function buildTelescope(brass: THREE.MeshStandardMaterial): THREE.Group {
+  const t = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({ color: '#5a4030', roughness: 0.7 });
+  const dark = new THREE.MeshStandardMaterial({ color: '#2a2420', roughness: 0.5, metalness: 0.4 });
+  const head = new THREE.Vector3(0, 1.15, 0);
+  // le trépied : trois pieds de la tête au plancher, une tablette entre eux
+  const legs: THREE.Mesh[] = [];
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + 0.3;
+    legs.push(strut(head.clone().add(new THREE.Vector3(Math.cos(a) * 0.08, 0, Math.sin(a) * 0.08)), new THREE.Vector3(Math.cos(a) * 0.62, 0, Math.sin(a) * 0.62), 0.035, wood));
+  }
+  mergeMeshes(legs, t, wood);
+  const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.03, 3), wood);
+  tray.position.y = 0.5;
+  tray.rotation.y = 0.3;
+  t.add(tray);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.12, 12), dark);
+  hub.position.copy(head);
+  t.add(hub);
+  // la colonne et la fourche
+  const column = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.3, 10), brass);
+  column.position.set(0, 1.35, 0);
+  t.add(column);
+  for (const s of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.3, 0.08), brass);
+    arm.position.set(0, 1.6, s * 0.17);
+    t.add(arm);
+  }
+  // le tube, qui bascule autour de l'axe de la fourche
+  const tilt = new THREE.Group();
+  tilt.position.set(0, 1.68, 0);
+  tilt.rotation.z = -(Math.PI / 2 - 0.62); // à 35° au-dessus de l'horizon, vers l'extérieur (+x)
+  t.add(tilt);
+  const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.42, 8), dark);
+  axle.rotation.x = Math.PI / 2;
+  tilt.add(axle);
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.1, 2.1, 20), brass);
+  tube.position.y = 0.35;
+  tilt.add(tube);
+  for (const by of [-0.55, 0.05, 0.75, 1.3]) {
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.05, 20), dark);
+    ring.position.y = by;
+    tilt.add(ring);
+  }
+  const hood = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.4, 20, 1, true), brass);
+  hood.position.y = 1.58;
+  tilt.add(hood);
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.135, 20), new THREE.MeshStandardMaterial({ color: '#9fd4ff', emissive: '#4a86b8', emissiveIntensity: 0.6, roughness: 0.05, metalness: 0.3 }));
+  lens.rotation.x = -Math.PI / 2;
+  lens.position.y = 1.5;
+  tilt.add(lens);
+  const eyepiece = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.3, 12), dark);
+  eyepiece.position.y = -0.83;
+  tilt.add(eyepiece);
+  const eyecup = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.015, 6, 14), dark);
+  eyecup.rotation.x = Math.PI / 2;
+  eyecup.position.y = -0.98;
+  tilt.add(eyecup);
+  // la lunette chercheuse, sur le dessus du tube
+  const finder = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.55, 10), brass);
+  finder.position.set(-0.19, 0.6, 0);
+  tilt.add(finder);
+  for (const fy of [0.42, 0.78]) {
+    const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.03, 0.03), dark);
+    clamp.position.set(-0.14, fy, 0);
+    tilt.add(clamp);
+  }
+  return t;
+}
 
 /** Une carte du ciel : un fond bleu nuit, des étoiles, quelques traits qui les relient. */
 function starChart(seed: number): THREE.Texture {
@@ -129,24 +215,13 @@ export function buildObservatory(colliders: Colliders): Observatory {
     }
   }
   if (sconces.length) mergeMeshes(sconces, g, sconceMat);
-  // le télescope du gardien, pointé vers le ciel, à l'est
-  const tx = OBS.x + 10.2;
+  // la lunette du gardien, pointée vers le ciel, à l'est
+  const tx = OBS.x + 9.6;
   const tz = OBS.z - 1.5;
-  const legMat = new THREE.MeshStandardMaterial({ color: '#4a3a2c', roughness: 0.7 });
-  const legs: THREE.Mesh[] = [];
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI * 2;
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.4, 6), legMat);
-    leg.position.set(tx + Math.cos(a) * 0.25, y + 0.65, tz + Math.sin(a) * 0.25);
-    leg.rotation.set(Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3);
-    legs.push(leg);
-  }
-  mergeMeshes(legs, g, legMat);
-  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 1.6, 12), brass);
-  tube.position.set(tx - 0.2, y + 1.55, tz);
-  tube.rotation.z = 0.9;
-  g.add(tube);
-  colliders.addCircle(tx, tz, 0.55);
+  const scope = buildTelescope(brass);
+  scope.position.set(tx, y, tz);
+  g.add(scope);
+  colliders.addCircle(tx, tz, 0.7);
   // la porte de sortie : une arche sombre dans le mur, une pierre claire devant
   const ea = Math.atan2(OBS_EXIT.x - OBS.x, OBS_EXIT.z - OBS.z);
   const arch = new THREE.Mesh(new THREE.CircleGeometry(0.75, 20, 0, Math.PI), new THREE.MeshBasicMaterial({ color: '#16120e' }));
@@ -165,6 +240,29 @@ export function buildObservatory(colliders: Colliders): Observatory {
   const halo = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 2.4, 18, 1, true), exitGlow);
   halo.position.set(OBS_EXIT.x, y + 1.25, OBS_EXIT.z);
   g.add(halo);
+  // la porte-fenêtre de la galerie, au nord : du ciel derrière les carreaux
+  const ba = Math.atan2(OBS_BALCONY.x - OBS.x, OBS_BALCONY.z - OBS.z);
+  const balcony = new THREE.Group();
+  balcony.position.set(OBS.x + Math.sin(ba) * (OBS.r + 0.3), y, OBS.z + Math.cos(ba) * (OBS.r + 0.3));
+  balcony.lookAt(OBS.x, y, OBS.z);
+  const skyMat = new THREE.MeshBasicMaterial({ color: '#9cc8f0', toneMapped: false });
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 2.3), skyMat);
+  pane.position.set(0, 1.25, 0.02);
+  balcony.add(pane);
+  const mullions: THREE.Mesh[] = [];
+  for (const [w, h, px, py] of [[1.5, 0.08, 0, 2.42], [1.5, 0.08, 0, 0.08], [0.08, 2.4, -0.7, 1.25], [0.08, 2.4, 0.7, 1.25], [0.05, 2.3, 0, 1.25], [1.3, 0.05, 0, 1.55], [1.3, 0.05, 0, 0.85]] as const) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.06), brass);
+    m.position.set(px, py, 0.05);
+    mullions.push(m);
+  }
+  mergeMeshes(mullions, balcony, brass);
+  g.add(balcony);
+  const balconyStone = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 0.1, 18), stoneMaterial('#cfe0ee'));
+  balconyStone.position.set(OBS_BALCONY.x, y + 0.05, OBS_BALCONY.z);
+  g.add(balconyStone);
+  const balconyHalo = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 2.4, 18, 1, true), new THREE.MeshBasicMaterial({ color: '#bfe0ff', transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  balconyHalo.position.set(OBS_BALCONY.x, y + 1.25, OBS_BALCONY.z);
+  g.add(balconyHalo);
 
   return {
     group: g,
