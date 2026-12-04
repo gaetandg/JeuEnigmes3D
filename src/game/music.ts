@@ -20,9 +20,10 @@ export type MusicPlace =
   | 'observatoire'
   | 'echos'
   | 'givre'
+  | 'atlas'
   | 'fin';
 
-export const MUSIC_PLACES: MusicPlace[] = ['titre', 'jardin', 'atelier', 'cloitre', 'phare', 'ciel', 'racines', 'bulle', 'observatoire', 'echos', 'givre', 'fin'];
+export const MUSIC_PLACES: MusicPlace[] = ['titre', 'jardin', 'atelier', 'cloitre', 'phare', 'ciel', 'racines', 'bulle', 'observatoire', 'echos', 'givre', 'atlas', 'fin'];
 
 /**
  * Les morceaux présents dans public/music/ (nom de fichier par lieu). Un lieu absent d'ici joue
@@ -39,6 +40,8 @@ export const MUSIC_FILES: Partial<Record<MusicPlace, string>> = {
   bulle: 'bulle.mp3',
   observatoire: 'observatoire.mp3',
   echos: 'echos.mp3',
+  givre: 'givre.mp3',
+  atlas: 'atlas.mp3',
   fin: 'fin.mp3',
 };
 
