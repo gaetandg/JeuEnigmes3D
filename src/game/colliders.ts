@@ -4,6 +4,9 @@ export interface CircleCollider {
   x: number;
   z: number;
   r: number;
+  /** ne bloque qu'entre ces hauteurs de pieds (le pied du phare, pas sa galerie) */
+  minY?: number;
+  maxY?: number;
 }
 
 export interface SegmentCollider {
@@ -15,24 +18,28 @@ export interface SegmentCollider {
   r: number;
   /** collision active ? (une porte ouverte ne bloque plus) */
   active?: () => boolean;
+  minY?: number;
+  maxY?: number;
 }
 
 export class Colliders {
   circles: CircleCollider[] = [];
   segments: SegmentCollider[] = [];
 
-  addCircle(x: number, z: number, r: number): void {
-    this.circles.push({ x, z, r });
+  addCircle(x: number, z: number, r: number, band?: { minY?: number; maxY?: number }): void {
+    this.circles.push({ x, z, r, ...band });
   }
 
   addSegment(s: SegmentCollider): void {
     this.segments.push(s);
   }
 
-  /** Repousse le point (x, z) hors des obstacles. Renvoie la position corrigée. */
-  resolve(x: number, z: number, radius: number): { x: number; z: number } {
+  /** Repousse le point (x, z) hors des obstacles. Renvoie la position corrigée. `y` : les pieds. */
+  resolve(x: number, z: number, radius: number, y?: number): { x: number; z: number } {
+    const out = (c: { minY?: number; maxY?: number }) => y !== undefined && ((c.minY !== undefined && y < c.minY) || (c.maxY !== undefined && y > c.maxY));
     for (let iter = 0; iter < 3; iter++) {
       for (const c of this.circles) {
+        if (out(c)) continue;
         const dx = x - c.x;
         const dz = z - c.z;
         const min = c.r + radius;
@@ -45,6 +52,7 @@ export class Colliders {
       }
       for (const s of this.segments) {
         if (s.active && !s.active()) continue;
+        if (out(s)) continue;
         const ex = s.bx - s.ax;
         const ez = s.bz - s.az;
         const l2 = ex * ex + ez * ez;

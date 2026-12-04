@@ -395,6 +395,21 @@ export const DOOR_OUTSIDE = { x: LIGHTHOUSE.x + Math.sin(DOOR_A) * 10.5, z: LIGH
 export const OBS_ARRIVAL = { x: OBS.x, z: OBS.z + 9.2, yaw: 0 };
 /** la porte de sortie, dans le mur sud, à côté de l'arrivée */
 export const OBS_EXIT = { x: OBS.x + 2.6, z: OBS.z + 10.9 };
+/** la porte-fenêtre de la galerie, dans le mur nord, en face de l'arrivée */
+export const OBS_BALCONY = { x: OBS.x, z: OBS.z - 10.9 };
+/** en revenant de la galerie : devant la porte-fenêtre, face à la salle */
+export const OBS_BALCONY_IN = { x: OBS.x, z: OBS.z - 8.4, yaw: Math.PI };
+/**
+ * La galerie autour du sommet du phare (dans le monde, au-dessus de l'île) : le belvédère. Un
+ * anneau où l'on marche entre la lanterne et la rambarde ; `floor` : hauteur du plancher au-dessus
+ * du pied du phare.
+ */
+export const GALLERY = { rIn: 2.35, rOut: 4.05, floor: 27.65 };
+/** sa porte, sur la face sud de la lanterne (la même face que la porte du bas) */
+const GALLERY_A = Math.PI / 8;
+export const GALLERY_DOOR = { a: GALLERY_A, x: LIGHTHOUSE.x + Math.sin(GALLERY_A) * 2.55, z: LIGHTHOUSE.z + Math.cos(GALLERY_A) * 2.55 };
+/** en sortant sur la galerie : près de la rambarde, face à l'île (au sud) */
+export const GALLERY_ARRIVAL = { x: LIGHTHOUSE.x + Math.sin(GALLERY_A + 0.45) * 3.55, z: LIGHTHOUSE.z + Math.cos(GALLERY_A + 0.45) * 3.55, yaw: Math.PI };
 export const MOBILE_PANELS: PanelSpot[] = Array.from({ length: 6 }, (_, i) => {
   // de l'arrivée (sud), dans le sens des aiguilles d'une montre ; la place du sud reste libre
   const a = Math.PI / 2 + ((i + 1) * Math.PI * 2) / 7;

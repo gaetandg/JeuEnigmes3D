@@ -953,6 +953,33 @@ test("l'Observatoire : la porte du phare s'ouvre après la Bulle, les mobiles se
     window.__game.advance(0.5);
   });
   await page.screenshot({ path: 'test-results/grand-mobile.png' });
+  // la porte-fenêtre du nord : dehors, sur la galerie du phare, toute l'île d'en haut
+  await page.evaluate(() => {
+    window.__game.teleport(0, -430 - 10.6, 0, 0);
+    window.__game.advance(0.1);
+    window.__game.advance(2);
+  });
+  const top = await page.evaluate(() => window.__game.player());
+  expect(Math.hypot(top.x, top.z + 112)).toBeLessThan(4.1);
+  expect(top.y).toBeGreaterThan(50);
+  expect(top.y).toBeLessThan(100);
+  await page.evaluate(() => window.__game.advance(0.5));
+  await page.screenshot({ path: 'test-results/galerie-du-phare.png' });
+  // on fait le tour sans tomber : la rambarde et la lanterne bornent la galerie
+  await page.evaluate(() => window.__game.move(1, 0.6, 3));
+  const round = await page.evaluate(() => window.__game.player());
+  expect(Math.hypot(round.x, round.z + 112)).toBeGreaterThan(2.3);
+  expect(Math.hypot(round.x, round.z + 112)).toBeLessThan(4.1);
+  expect(round.y).toBeGreaterThan(50);
+  // la porte de la lanterne ramène dans la salle, devant la porte-fenêtre
+  await page.evaluate(() => {
+    window.__game.teleport(Math.sin(Math.PI / 8) * 2.55, -112 + Math.cos(Math.PI / 8) * 2.55, 0, 0);
+    window.__game.advance(0.1);
+    window.__game.advance(2);
+  });
+  const back = await page.evaluate(() => window.__game.player());
+  expect(back.y).toBeGreaterThan(140);
+  expect(Math.hypot(back.x, back.z + 430 + 8.4)).toBeLessThan(1);
   // la porte de la salle ramène au pied du phare
   await page.evaluate(() => {
     window.__game.teleport(2.6, -430 + 10.9, 0, 0);

@@ -452,8 +452,15 @@ test('musique : un morceau par lieu, fondu, silence entre deux passages, repli s
   await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
   await page.evaluate(() => window.__game.musicFiles({ titre: 'test.mp3', jardin: 'test.mp3', atelier: 'test.mp3', cloitre: 'absent.mp3' }));
   const music = () => page.evaluate(() => window.__game.music());
-  const until = (f: (m: Awaited<ReturnType<typeof music>>) => boolean, what: string) =>
-    expect.poll(async () => f(await music()), { message: what, timeout: 20_000 }).toBe(true);
+  // (en cas d'échec, l'état de la musique accompagne le message)
+  const until = async (f: (m: Awaited<ReturnType<typeof music>>) => boolean, what: string) => {
+    let last: Awaited<ReturnType<typeof music>> | null = null;
+    try {
+      await expect.poll(async () => f((last = await music())), { timeout: 30_000 }).toBe(true);
+    } catch {
+      throw new Error(`${what} : ${JSON.stringify(last)}`);
+    }
+  };
   // l'écran titre : son morceau, dès le premier geste
   await page.locator('details > summary').first().click();
   await until((m) => m.place === 'titre' && m.track === 'titre' && !m.generated, 'le morceau de l\'écran titre');

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { heightAt, walkable } from '../world/terrain.ts';
+import { playerGround, walkable } from '../world/terrain.ts';
 import type { Colliders } from './colliders.ts';
 
 const EYE = 1.65;
@@ -26,7 +26,7 @@ export class Player {
   constructor(private camera: THREE.PerspectiveCamera, private colliders: Colliders) {}
 
   place(x: number, z: number, yaw: number, pitch = 0): void {
-    this.position.set(x, heightAt(x, z) + EYE, z);
+    this.position.set(x, playerGround(x, z) + EYE, z);
     this.yaw = yaw;
     this.pitch = pitch;
     this.guide = null;
@@ -91,10 +91,10 @@ export class Player {
       nx = this.position.x;
       nz = this.position.z;
     }
-    const res = this.colliders.resolve(nx, nz, RADIUS);
+    const res = this.colliders.resolve(nx, nz, RADIUS, this.position.y - EYE);
     // marches trop raides interdites
-    const h0 = heightAt(this.position.x, this.position.z);
-    const h1 = heightAt(res.x, res.z);
+    const h0 = playerGround(this.position.x, this.position.z);
+    const h1 = playerGround(res.x, res.z);
     const stepLen = Math.hypot(res.x - this.position.x, res.z - this.position.z);
     if (stepLen > 1e-4 && (h1 - h0) / stepLen > 1.6) {
       this.velocity.set(0, 0);
@@ -106,7 +106,7 @@ export class Player {
     const before = Math.floor(this.bob / Math.PI);
     this.bob += dt * moving * 1.9;
     if (moving > 1 && Math.floor(this.bob / Math.PI) !== before) this.onStep?.();
-    const ground = heightAt(this.position.x, this.position.z) + EYE + (this.bobOn ? Math.sin(this.bob) * 0.025 * Math.min(1, moving / WALK) : 0);
+    const ground = playerGround(this.position.x, this.position.z) + EYE + (this.bobOn ? Math.sin(this.bob) * 0.025 * Math.min(1, moving / WALK) : 0);
     this.position.y += (ground - this.position.y) * Math.min(1, dt * 14);
     this.apply();
   }

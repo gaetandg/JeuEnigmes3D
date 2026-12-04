@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { parsePuzzle } from '../core/light/index.ts';
 import { ZONE1, ZONE1_TOWERS } from '../puzzles/zone1.ts';
-import { PLAZA, SECRETS, SECRET_PLAGE, SECRET_VOILE_CELL, ATELIER, CLOITRE, PHARE, CADRAN, FINAL_PANELS, SHADOW_PANELS, FOLD_PANELS, GATES, GRAND_PLI, LIGHTHOUSE, PANELS, START, TOWERS, standPoint, towerCell, SKY, SKY_PANELS, GRAND_PLATEAU, LIFT, SKY_LIFT, SKY_ARRIVAL, skyEdge, CAVE, CAVE_ARRIVAL, CAVE_LIFT, DEEP_LIFT, ROOT_PANELS, RACINE_MERE, reqIds, reqMet, BUBBLE, BUBBLE_ARRIVAL, BUBBLE_LIFT, BEACH_STONE, VASE_PANELS, GRANDE_ECLUSE, ECHO, ECHO_ARRIVAL, ECHO_EXIT, ECHO_MODULES, ECHO_MOUTH, ECHO_OUTSIDE, OBS, OBS_ARRIVAL, OBS_EXIT, MOBILE_PANELS, GRAND_MOBILE, LIGHTHOUSE_DOOR, DOOR_OUTSIDE } from '../world/layout.ts';
+import { PLAZA, SECRETS, SECRET_PLAGE, SECRET_VOILE_CELL, ATELIER, CLOITRE, PHARE, CADRAN, FINAL_PANELS, SHADOW_PANELS, FOLD_PANELS, GATES, GRAND_PLI, LIGHTHOUSE, PANELS, START, TOWERS, standPoint, towerCell, SKY, SKY_PANELS, GRAND_PLATEAU, LIFT, SKY_LIFT, SKY_ARRIVAL, skyEdge, CAVE, CAVE_ARRIVAL, CAVE_LIFT, DEEP_LIFT, ROOT_PANELS, RACINE_MERE, reqIds, reqMet, BUBBLE, BUBBLE_ARRIVAL, BUBBLE_LIFT, BEACH_STONE, VASE_PANELS, GRANDE_ECLUSE, ECHO, ECHO_ARRIVAL, ECHO_EXIT, ECHO_MODULES, ECHO_MOUTH, ECHO_OUTSIDE, OBS, OBS_ARRIVAL, OBS_EXIT, OBS_BALCONY, OBS_BALCONY_IN, GALLERY_DOOR, GALLERY_ARRIVAL, MOBILE_PANELS, GRAND_MOBILE, LIGHTHOUSE_DOOR, DOOR_OUTSIDE } from '../world/layout.ts';
 import { buildBubble } from '../world/bubble.ts';
 import type { Bubble } from '../world/bubble.ts';
 import { ZONE7, ZONE7_GRANDE } from '../puzzles/zone7.ts';
@@ -31,7 +31,7 @@ import { ZONE3, ZONE3_CADRAN } from '../puzzles/zone3.ts';
 import { parseShadow, startState } from '../core/shadow/index.ts';
 import { ShadowView } from '../render/shadowView.ts';
 import { ZONE4_FOLD, ZONE4_LIGHT } from '../puzzles/zone4.ts';
-import { buildTerrain, heightAt, surfaceAt } from '../world/terrain.ts';
+import { buildTerrain, heightAt, onGallery, surfaceAt } from '../world/terrain.ts';
 import { buildGates, buildLighthouse, buildPlaza, buildVegetation, buildWalls } from '../world/props.ts';
 import type { GateView } from '../world/props.ts';
 import { HORIZON, SUN_GLOW, buildLights, buildSky, buildWater } from '../render/environment.ts';
@@ -69,7 +69,7 @@ import { EchoCave, isEchoId } from './echoCave.ts';
 import { MobileView } from '../render/mobileView.ts';
 import { parseMobile } from '../core/mobile/index.ts';
 import { ZONE8, ZONE8_GRAND } from '../puzzles/zone8.ts';
-import { buildObservatory } from '../world/observatory.ts';
+import { OBS_APEX_H, buildObservatory } from '../world/observatory.ts';
 import type { Observatory } from '../world/observatory.ts';
 import type { MapTable } from '../world/mapTable.ts';
 
@@ -491,7 +491,7 @@ export class Game {
       this.addMobileView(new MobileView(parseMobile(def), { x: spot.x, z: spot.z, yaw: spot.yaw, unit: 0.2, top: 2.15, drop: 0.55, kind: 'station' }));
       this.colliders.addCircle(spot.x, spot.z, 0.75);
     }
-    this.addMobileView(new MobileView(parseMobile(ZONE8_GRAND), { x: GRAND_MOBILE.x, z: GRAND_MOBILE.z, yaw: GRAND_MOBILE.yaw, unit: 0.42, top: 7.2, drop: 1.25, kind: 'grand' }));
+    this.addMobileView(new MobileView(parseMobile(ZONE8_GRAND), { x: GRAND_MOBILE.x, z: GRAND_MOBILE.z, yaw: GRAND_MOBILE.yaw, unit: 0.42, top: 7.2, drop: 1.25, kind: 'grand', ceiling: OBS_APEX_H }));
     this.colliders.addCircle(GRAND_MOBILE.x, GRAND_MOBILE.z + 3.2, 0.5);
     this.obsNotes = new LoreNotes(NOTES.filter((n) => n.zone === 'observatoire'), this.save.notes ?? []);
     this.scene.add(this.obsNotes.group);
@@ -896,7 +896,7 @@ export class Game {
   /** séquence : l'île bascule, on glisse, on tombe ; le phare s'enfonce ; réveil dans la grotte */
   bascule: { t: number; lx: number; lz: number; last: THREE.Vector3; fall: THREE.CatmullRomCurve3 | null; switched: boolean; faded: boolean } | null = null;
   /** passage d'une pierre à l'autre (grotte ↔ pied du phare) */
-  passage: { t: number; down: boolean; moved: boolean; dest?: 'bubble' | 'beach' | 'echo' | 'echo-out' | 'obs' | 'obs-out' } | null = null;
+  passage: { t: number; down: boolean; moved: boolean; dest?: 'bubble' | 'beach' | 'echo' | 'echo-out' | 'obs' | 'obs-out' | 'gallery' | 'gallery-in' } | null = null;
   /** séquence : la Racine-mère reliée, la lumière remonte, le phare sort de la colline */
   rootsEnd: { t: number; switched: boolean; shown: boolean } | null = null;
   cave!: Cave;
@@ -1218,6 +1218,9 @@ export class Game {
           this.refreshJournal();
         }
       } else if (q.dest === 'obs-out') this.player.place(DOOR_OUTSIDE.x, DOOR_OUTSIDE.z, DOOR_OUTSIDE.yaw, 0);
+      // la galerie, en haut du phare : toute l'île, d'en haut
+      else if (q.dest === 'gallery') this.player.place(GALLERY_ARRIVAL.x, GALLERY_ARRIVAL.z, GALLERY_ARRIVAL.yaw, -0.18);
+      else if (q.dest === 'gallery-in') this.player.place(OBS_BALCONY_IN.x, OBS_BALCONY_IN.z, OBS_BALCONY_IN.yaw, 0);
       else if (q.dest === 'beach') this.player.place(BEACH_STONE.x - 3, BEACH_STONE.z - 4, Math.atan2(-3, -4), -0.1);
       else if (q.down) this.player.place(CAVE_ARRIVAL.x, CAVE_ARRIVAL.z, CAVE_ARRIVAL.yaw, -0.08);
       // à côté de la pierre (pas devant), face au phare enfoncé
@@ -1765,12 +1768,20 @@ export class Game {
   private checkObsPassage(): void {
     if (this.busy) return;
     const p = this.player.position;
+    const go = (dest: 'obs-out' | 'gallery' | 'gallery-in') => {
+      this.passage = { t: 0, down: false, moved: false, dest };
+      this.audio.power();
+      this.hud?.fade(1, 700);
+    };
     if (this.inObs(p)) {
-      if (Math.hypot(p.x - OBS_EXIT.x, p.z - OBS_EXIT.z) < 1.1) {
-        this.passage = { t: 0, down: false, moved: false, dest: 'obs-out' };
-        this.audio.power();
-        this.hud?.fade(1, 700);
-      }
+      if (Math.hypot(p.x - OBS_EXIT.x, p.z - OBS_EXIT.z) < 1.1) go('obs-out');
+      // la porte-fenêtre : dehors, sur la galerie
+      else if (Math.hypot(p.x - OBS_BALCONY.x, p.z - OBS_BALCONY.z) < 1.1) go('gallery');
+      return;
+    }
+    // la galerie : la porte de la lanterne ramène dans la salle
+    if (onGallery(p.x, p.z) && Math.hypot(p.x - GALLERY_DOOR.x, p.z - GALLERY_DOOR.z) < 0.65) {
+      go('gallery-in');
       return;
     }
     if (this.doorOpen > 0.9 && Math.hypot(p.x - LIGHTHOUSE_DOOR.x, p.z - LIGHTHOUSE_DOOR.z) < 1.4) {

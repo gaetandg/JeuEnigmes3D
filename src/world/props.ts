@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { mulberry32, smoothstep } from './noise.ts';
 import { heightAt, distToPath, distToSegment } from './terrain.ts';
-import { ATELIER, CLOITRE, FLATS, GARDEN, GATES, LIGHTHOUSE, PLAZA, WALLS } from './layout.ts';
+import { ATELIER, CLOITRE, FLATS, GALLERY, GALLERY_DOOR, GARDEN, GATES, LIGHTHOUSE, PLAZA, WALLS } from './layout.ts';
 import type { Colliders } from '../game/colliders.ts';
 import { addWind } from '../render/wind.ts';
+import { mergeMeshes } from '../render/merge.ts';
 
 export const STONE = new THREE.Color('#efe7da');
 const STONE_DARK = new THREE.Color('#d8cdbb');
@@ -318,7 +319,7 @@ export function buildPlaza(colliders: Colliders): { group: THREE.Group; crystal:
 }
 
 /** Le phare au sommet de l'île : repère visible de partout. */
-export function buildLighthouse(colliders: Colliders): { group: THREE.Group; lamp: THREE.Mesh; setDoor: (open: number) => void } {
+export function buildLighthouse(colliders: Colliders): { group: THREE.Group; lamp: THREE.Mesh; setDoor: (open: number) => void; setGalleryDoor: (k: number) => void } {
   const g = new THREE.Group();
   g.name = 'phare';
   const y = heightAt(LIGHTHOUSE.x, LIGHTHOUSE.z);
@@ -373,18 +374,71 @@ export function buildLighthouse(colliders: Colliders): { group: THREE.Group; lam
   }
   inner.add(leafPivot);
   g.add(door);
+  // ── la galerie, en haut : un plancher autour de la lanterne, sur des consoles, et une rambarde ──
+  const F = GALLERY.floor;
+  const deck = new THREE.Mesh(new THREE.CylinderGeometry(GALLERY.rOut + 0.4, GALLERY.rOut + 0.25, 0.16, 8), stoneMaterial(STONE_DARK));
+  deck.position.y = F - 0.08;
+  g.add(deck);
+  const ironMat = new THREE.MeshStandardMaterial({ color: '#2f2b29', metalness: 0.6, roughness: 0.45 });
+  const iron: THREE.Mesh[] = [];
+  const rr = GALLERY.rOut + 0.3; // les sommets de l'octogone de la rambarde
+  const corner = (i: number) => new THREE.Vector3(Math.sin((i / 8) * Math.PI * 2) * rr, 0, Math.cos((i / 8) * Math.PI * 2) * rr);
+  for (let i = 0; i < 8; i++) {
+    const a = corner(i);
+    const b = corner(i + 1);
+    for (const t of [0, 0.5]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.05, 6), ironMat);
+      post.position.copy(a).lerp(b, t).setY(F + 0.52);
+      iron.push(post);
+    }
+    const len = a.distanceTo(b);
+    for (const h of [1.05, 0.55]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(len, h > 1 ? 0.07 : 0.035, h > 1 ? 0.09 : 0.035), ironMat);
+      rail.position.copy(a).lerp(b, 0.5).setY(F + h);
+      rail.rotation.y = Math.atan2(-(b.z - a.z), b.x - a.x);
+      iron.push(rail);
+    }
+    // une console sous le plancher, à chaque angle
+    const brace = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.7, 0.9), stoneMaterial(STONE_DARK));
+    brace.position.set(Math.sin((i / 8) * Math.PI * 2 + Math.PI / 8) * (GALLERY.rOut - 0.1), F - 0.5, Math.cos((i / 8) * Math.PI * 2 + Math.PI / 8) * (GALLERY.rOut - 0.1));
+    brace.rotation.y = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    g.add(brace);
+  }
+  mergeMeshes(iron, g, ironMat);
+  // la porte de la lanterne (vers l'Observatoire) : une lueur chaude dans un cadre de fer
+  const gdoor = new THREE.Group();
+  gdoor.position.set(Math.sin(GALLERY_DOOR.a) * 1.88, F, Math.cos(GALLERY_DOOR.a) * 1.88);
+  gdoor.rotation.y = GALLERY_DOOR.a;
+  const gframe = new THREE.Mesh(new THREE.BoxGeometry(1.05, 2.05, 0.12), ironMat);
+  gframe.position.y = 1.02;
+  const gGlow = new THREE.MeshBasicMaterial({ color: '#ffd28a', transparent: true, opacity: 0.85, toneMapped: false });
+  const gpane = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.85), gGlow);
+  gpane.position.set(0, 1.0, 0.07);
+  gdoor.add(gframe, gpane);
+  g.add(gdoor);
   g.traverse((o) => {
     if (o instanceof THREE.Mesh) {
       o.castShadow = true;
       o.receiveShadow = true;
     }
   });
-  colliders.addCircle(LIGHTHOUSE.x, LIGHTHOUSE.z, 7);
+  // le pied du phare bloque au sol ; là-haut, la lanterne et la rambarde bornent la galerie
+  const floorY = y - 0.5 + F;
+  colliders.addCircle(LIGHTHOUSE.x, LIGHTHOUSE.z, 7, { maxY: floorY - 6 });
+  colliders.addCircle(LIGHTHOUSE.x, LIGHTHOUSE.z, 2.05, { minY: floorY - 1 });
+  for (let i = 0; i < 8; i++) {
+    const a = corner(i);
+    const b = corner(i + 1);
+    colliders.addSegment({ ax: LIGHTHOUSE.x + a.x, az: LIGHTHOUSE.z + a.z, bx: LIGHTHOUSE.x + b.x, bz: LIGHTHOUSE.z + b.z, r: 0.12, minY: floorY - 1 });
+  }
   const dark = new THREE.Color('#1b1612');
   const warm = new THREE.Color('#ffd28a');
   const setDoor = (k: number) => {
     leafPivot.rotation.y = -k * 1.9;
     glowMat.color.copy(dark).lerp(warm, k);
   };
-  return { group: g, lamp, setDoor };
+  const setGalleryDoor = (k: number) => {
+    gGlow.opacity = 0.55 + 0.3 * k;
+  };
+  return { group: g, lamp, setDoor, setGalleryDoor };
 }

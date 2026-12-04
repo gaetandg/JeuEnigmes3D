@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Perlin2D, clamp, lerp, smoothstep } from './noise.ts';
-import { ATELIER, BUBBLE, CAVE, ECHO, FLATS, GARDEN, GARDEN_Y, LIGHTHOUSE, OBS, PATHS, PHARE, PLATEAUS, PLAZA, SKY, caveEdge, skyEdge } from './layout.ts';
+import { ATELIER, BUBBLE, CAVE, ECHO, FLATS, GARDEN, GARDEN_Y, LIGHTHOUSE, OBS, PATHS, PHARE, PLATEAUS, PLAZA, SKY, caveEdge, skyEdge, GALLERY } from './layout.ts';
 
 const noise = new Perlin2D(7);
 const ISLAND_CENTER = { x: 0, z: -15 };
@@ -134,10 +134,31 @@ export function inObservatory(x: number, z: number): boolean {
   return Math.hypot(x - OBS.x, z - OBS.z) < OBS.r - 0.8;
 }
 
+/** Sur la galerie, en haut du phare (entre la lanterne et la rambarde). */
+export function onGallery(x: number, z: number): boolean {
+  const d = Math.hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z);
+  return d > GALLERY.rIn && d < GALLERY.rOut;
+}
+
+/** hauteur du plancher de la galerie (le phare est posé un demi-mètre dans le sol) */
+export function galleryY(): number {
+  return heightAt(LIGHTHOUSE.x, LIGHTHOUSE.z) - 0.5 + GALLERY.floor;
+}
+
+/**
+ * Le sol sous les pieds du joueur : le relief, sauf sur la galerie du phare (là, le plancher,
+ * très haut ; le relief de l'île, lui, n'en sait rien).
+ */
+export function playerGround(x: number, z: number): number {
+  return onGallery(x, z) ? galleryY() : heightAt(x, z);
+}
+
 /** Peut-on poser le pied ici ? Pas dans la mer (la grotte et la Bulle, elles, sont à pied sec). */
 export function walkable(x: number, z: number): boolean {
   const dObs = Math.hypot(x - OBS.x, z - OBS.z);
   if (dObs < OBS.r + 10) return dObs < OBS.r - 0.8; // tout autour, c'est le vide
+  // dans l'emprise du phare : seulement la galerie (d'en bas, on n'y arrive pas : le phare bloque)
+  if (Math.hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z) < 7.2) return onGallery(x, z);
   return inCave(x, z) || inBubble(x, z) || inEcho(x, z) || heightAt(x, z) >= -0.3;
 }
 
