@@ -11,6 +11,8 @@ export interface SlidePuzzleDef {
   id: string;
   note?: string;
   grid: string;
+  /** à pied : on pousse en se tenant derrière (le Grand Lac) */
+  push?: boolean;
 }
 
 export function parseSlide(def: SlidePuzzleDef): SlidePuzzle {
@@ -50,5 +52,5 @@ export function parseSlide(def: SlidePuzzleDef): SlidePuzzle {
   if (targets !== 1) throw new Error(`${def.id} : il faut exactement un anneau (${targets})`);
   if (cracks.length > 30) throw new Error(`${def.id} : trop de glace fêlée`);
   others.sort((a, b) => a[0].localeCompare(b[0]));
-  return { id: def.id, width, height, cells, start: [gold, ...others.map(([, i]) => i)], cracks };
+  return { id: def.id, width, height, cells, start: [gold, ...others.map(([, i]) => i)], cracks, ...(def.push ? { push: true } : {}) };
 }

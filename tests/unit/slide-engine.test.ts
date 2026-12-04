@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deflect, isSolved, nextSlide, parseSlide, slide, solveSlide, startSlide } from '../../src/core/slide/index.ts';
+import { canPush, deflect, isSolved, nextSlide, parseSlide, slide, solveSlide, startSlide } from '../../src/core/slide/index.ts';
 
 const P = (grid: string) => parseSlide({ id: 't', grid });
 
@@ -84,5 +84,38 @@ describe('glissade : une pierre glisse jusqu\'à buter', () => {
     for (const m of r.path!) s = slide(p, s, m.stone, m.dir)!.state;
     expect(isSolved(p, s)).toBe(true);
     expect(nextSlide(p, startSlide(p))).toEqual(r.path![0]);
+  });
+});
+
+describe('glissade à pied : on pousse depuis l\'arrière', () => {
+  it('impossible de pousser un bloc collé à un pilier, ou dont l\'arrière est dans l\'eau', () => {
+    const p = parseSlide({ id: 't', push: true, grid: String.raw`
+      . . . .
+      # G . .
+      . x A .
+      . . . *` });
+    const s = startSlide(p);
+    // G vers l'est : il faudrait se tenir sur le pilier, à l'ouest
+    expect(canPush(p, s, 0, 1)).toBe(false);
+    // G vers l'ouest : on se tient à l'est, sur la glace libre
+    expect(canPush(p, s, 0, 3)).toBe(true);
+    // A vers l'est : l'arrière est un trou d'eau
+    expect(canPush(p, s, 1, 1)).toBe(false);
+    // au bord : on se tient hors du plateau
+    expect(canPush(p, { pos: [1, 6], broken: 0 }, 0, 2)).toBe(true);
+  });
+  it('le solveur à pied ne propose que des poussées possibles', () => {
+    const p = parseSlide({ id: 't', push: true, grid: String.raw`
+      . . . . .
+      . # . . .
+      . G . . .
+      . . . . *` });
+    const r = solveSlide(p);
+    expect(r.minMoves).not.toBeNull();
+    let s = startSlide(p);
+    for (const m of r.path!) {
+      expect(canPush(p, s, m.stone, m.dir)).toBe(true);
+      s = slide(p, s, m.stone, m.dir)!.state;
+    }
   });
 });

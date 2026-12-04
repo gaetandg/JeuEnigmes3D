@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ZONE8, ZONE8_GRAND } from '../../src/puzzles/zone8.ts';
-import { ZONE9 } from '../../src/puzzles/zone9.ts';
+import { ZONE9, ZONE9_GRAND } from '../../src/puzzles/zone9.ts';
 import { isSolved as slideSolved, parseSlide, solveSlide, startSlide } from '../../src/core/slide/index.ts';
 import { fitsSideBySide, isSolved as mobileSolved, parseMobile, solveMobile } from '../../src/core/mobile/index.ts';
 import { analyze, initialState, parsePuzzle, simulate } from '../../src/core/light/index.ts';
@@ -214,5 +214,11 @@ describe('zone 9 — validation des énigmes de glissade par le solveur', () => 
   }
   it('la difficulté monte dans l\'ensemble', () => {
     expect(ZONE9[0]!.moves).toBeLessThan(ZONE9[ZONE9.length - 1]!.moves);
+  });
+  it('le Grand Lac (à pied) : non résolu au départ, soluble en exactement 13 poussées', () => {
+    const p = parseSlide(ZONE9_GRAND);
+    expect(p.push).toBe(true);
+    expect(slideSolved(p, startSlide(p))).toBe(false);
+    expect(solveSlide(p).minMoves).toBe(ZONE9_GRAND.moves);
   });
 });

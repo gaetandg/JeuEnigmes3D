@@ -98,3 +98,21 @@ export const ZONE9: FrostPuzzleDef[] = [
     `,
   },
 ];
+
+/**
+ * Le Grand Lac : la grande énigme, à pied, sur le lac gelé. De gros blocs de glace qu'on pousse
+ * en se tenant derrière eux (pas depuis un pilier, une lame, un trou ou un autre bloc) ; le bloc
+ * d'or doit s'arrêter sur la rune.
+ */
+export const ZONE9_GRAND: FrostPuzzleDef = {
+  id: 'grand-lac', moves: 13, push: true, note: 'À pied : on pousse depuis l\'arrière.',
+  grid: String.raw`
+    . . . A # . .
+    . . . . . . .
+    # . . x \ / .
+    . . G # . B x
+    . . . . . . .
+    # * . ~ # ~ .
+    . . . . . . .
+  `,
+};

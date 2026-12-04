@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { parsePuzzle } from '../core/light/index.ts';
 import { ZONE1, ZONE1_TOWERS } from '../puzzles/zone1.ts';
-import { PLAZA, SECRETS, SECRET_PLAGE, SECRET_VOILE_CELL, ATELIER, CLOITRE, PHARE, CADRAN, FINAL_PANELS, SHADOW_PANELS, FOLD_PANELS, GATES, GRAND_PLI, LIGHTHOUSE, PANELS, START, TOWERS, standPoint, towerCell, SKY, SKY_PANELS, GRAND_PLATEAU, LIFT, SKY_LIFT, SKY_ARRIVAL, skyEdge, CAVE, CAVE_ARRIVAL, CAVE_LIFT, DEEP_LIFT, ROOT_PANELS, RACINE_MERE, reqIds, reqMet, BUBBLE, BUBBLE_ARRIVAL, BUBBLE_LIFT, BEACH_STONE, VASE_PANELS, GRANDE_ECLUSE, ECHO, ECHO_ARRIVAL, ECHO_EXIT, ECHO_MODULES, ECHO_MOUTH, ECHO_OUTSIDE, OBS, OBS_ARRIVAL, OBS_EXIT, OBS_BALCONY, OBS_BALCONY_IN, GALLERY_DOOR, GALLERY_ARRIVAL, MOBILE_PANELS, GRAND_MOBILE, LIGHTHOUSE_DOOR, DOOR_OUTSIDE, GIVRE, FROST_PANELS, GIVRE_LANDING, GIVRE_ARRIVAL, GALLERY_BALLOON, GALLERY_BACK } from '../world/layout.ts';
+import { PLAZA, SECRETS, SECRET_PLAGE, SECRET_VOILE_CELL, ATELIER, CLOITRE, PHARE, CADRAN, FINAL_PANELS, SHADOW_PANELS, FOLD_PANELS, GATES, GRAND_PLI, LIGHTHOUSE, PANELS, START, TOWERS, standPoint, towerCell, SKY, SKY_PANELS, GRAND_PLATEAU, LIFT, SKY_LIFT, SKY_ARRIVAL, skyEdge, CAVE, CAVE_ARRIVAL, CAVE_LIFT, DEEP_LIFT, ROOT_PANELS, RACINE_MERE, reqIds, reqMet, BUBBLE, BUBBLE_ARRIVAL, BUBBLE_LIFT, BEACH_STONE, VASE_PANELS, GRANDE_ECLUSE, ECHO, ECHO_ARRIVAL, ECHO_EXIT, ECHO_MODULES, ECHO_MOUTH, ECHO_OUTSIDE, OBS, OBS_ARRIVAL, OBS_EXIT, OBS_BALCONY, OBS_BALCONY_IN, GALLERY_DOOR, GALLERY_ARRIVAL, MOBILE_PANELS, GRAND_MOBILE, LIGHTHOUSE_DOOR, DOOR_OUTSIDE, GIVRE, FROST_PANELS, GRAND_LAC, GIVRE_LANDING, GIVRE_ARRIVAL, GALLERY_BALLOON, GALLERY_BACK } from '../world/layout.ts';
 import { buildBubble } from '../world/bubble.ts';
 import type { Bubble } from '../world/bubble.ts';
 import { ZONE7, ZONE7_GRANDE } from '../puzzles/zone7.ts';
@@ -31,7 +31,7 @@ import { ZONE3, ZONE3_CADRAN } from '../puzzles/zone3.ts';
 import { parseShadow, startState } from '../core/shadow/index.ts';
 import { ShadowView } from '../render/shadowView.ts';
 import { ZONE4_FOLD, ZONE4_LIGHT } from '../puzzles/zone4.ts';
-import { buildTerrain, heightAt, onGallery, surfaceAt } from '../world/terrain.ts';
+import { buildTerrain, heightAt, onGallery, setWalkBlocker, surfaceAt } from '../world/terrain.ts';
 import { buildGates, buildLighthouse, buildPlaza, buildVegetation, buildWalls } from '../world/props.ts';
 import type { GateView } from '../world/props.ts';
 import { HORIZON, SUN_GLOW, buildLights, buildSky, buildWater } from '../render/environment.ts';
@@ -47,7 +47,7 @@ import { LightPanel } from '../render/panelView.ts';
 import { WorldLightPuzzle } from '../render/worldPuzzle.ts';
 import type { PuzzleView } from '../render/puzzleView.ts';
 import { Cables } from '../render/cables.ts';
-import { Colliders } from './colliders.ts';
+import { Colliders, type CircleCollider } from './colliders.ts';
 import { DesktopInput, Player } from './player.ts';
 import { TouchInput } from './touch.ts';
 import { Audio } from './audio.ts';
@@ -75,7 +75,7 @@ import type { GivreIsland } from '../world/givre.ts';
 import { SlideView } from '../render/slideView.ts';
 import { PaperBalloon } from '../render/balloon.ts';
 import { parseSlide } from '../core/slide/index.ts';
-import { ZONE9 } from '../puzzles/zone9.ts';
+import { ZONE9, ZONE9_GRAND } from '../puzzles/zone9.ts';
 import { galleryY } from '../world/terrain.ts';
 import type { Observatory } from '../world/observatory.ts';
 import type { MapTable } from '../world/mapTable.ts';
@@ -93,13 +93,15 @@ const HELP_OFFER = 150;
 const HELP_COOLDOWN = 1.5;
 
 /** Qui alimente quoi : panneaux + énigmes d'environnement. */
-const POWER: { id: string; requires: Req[] }[] = [...PANELS, TOWERS, ...FOLD_PANELS, GRAND_PLI, ...SHADOW_PANELS, CADRAN, ...FINAL_PANELS, ...SKY_PANELS, GRAND_PLATEAU, ...ROOT_PANELS, RACINE_MERE, ...VASE_PANELS, GRANDE_ECLUSE, ...MOBILE_PANELS, GRAND_MOBILE, ...FROST_PANELS];
+const POWER: { id: string; requires: Req[] }[] = [...PANELS, TOWERS, ...FOLD_PANELS, GRAND_PLI, ...SHADOW_PANELS, CADRAN, ...FINAL_PANELS, ...SKY_PANELS, GRAND_PLATEAU, ...ROOT_PANELS, RACINE_MERE, ...VASE_PANELS, GRANDE_ECLUSE, ...MOBILE_PANELS, GRAND_MOBILE, ...FROST_PANELS, GRAND_LAC];
 const SKY_IDS = [...SKY_PANELS.map((p) => p.id), GRAND_PLATEAU.id];
 const ROOT_IDS = [...ROOT_PANELS.map((p) => p.id), RACINE_MERE.id];
 /** les éclats cachés dans la suite (ils apparaissent avec leur lieu) */
 const VASE_IDS = [...VASE_PANELS.map((p) => p.id), GRANDE_ECLUSE.id];
 const MOBILE_IDS = [...MOBILE_PANELS.map((p) => p.id), GRAND_MOBILE.id];
-const FROST_IDS = FROST_PANELS.map((p) => p.id);
+/** une case du Grand Lac (m) */
+const LAKE_CELL = 3;
+const FROST_IDS = [...FROST_PANELS.map((p) => p.id), GRAND_LAC.id];
 /** on vise la nacelle de la montgolfière d'un peu plus loin (elle est hors de la galerie) */
 const BALLOON_REACH = 7.5;
 /** le vol en montgolfière (secondes) */
@@ -516,6 +518,16 @@ export class Game {
       const def = ZONE9.find((d) => d.id === spot.id)!;
       this.addSlideView(new SlideView(parseSlide(def), { x: spot.x, z: spot.z, yaw: spot.yaw, cell: 0.3 }));
     }
+    // le Grand Lac : de gros blocs à même la glace, qu'on pousse à pied
+    this.lake = new SlideView(parseSlide(ZONE9_GRAND), { x: GRAND_LAC.x, z: GRAND_LAC.z, yaw: GRAND_LAC.yaw, cell: LAKE_CELL, kind: 'lake' });
+    this.addSlideView(this.lake);
+    SlideView.viewer = this.camera;
+    const obstacles = this.lake.obstacles();
+    for (const c of obstacles.circles) this.colliders.addCircle(c.x, c.z, c.r);
+    for (const sg of obstacles.segments) this.colliders.addSegment({ ...sg, r: 0.25 });
+    this.lakeBlocks = Array.from({ length: this.lake.stoneCount }, () => this.colliders.addCircle(0, 0, LAKE_CELL * 0.4));
+    // pas de baignade dans les trous d'eau, ni sur la glace qui a cédé
+    setWalkBlocker((x, z) => Math.abs(x - GRAND_LAC.x) < 12 && Math.abs(z - GRAND_LAC.z) < 12 && this.lake.waterAt(x, z));
     this.scene.add(this.balloon.group);
     this.obsNotes = new LoreNotes(NOTES.filter((n) => n.zone === 'observatoire'), this.save.notes ?? []);
     this.scene.add(this.obsNotes.group);
@@ -593,6 +605,8 @@ export class Game {
     if (!a) {
       p.group.updateMatrixWorld(true);
       a = p instanceof WorldLightPuzzle ? p.pickables.map((m) => m.getWorldPosition(new THREE.Vector3())) : [p.group.position.clone()];
+      // le Grand Lac est vaste : on y est dès qu'on marche sur la glace
+      if (p instanceof SlideView && p.lake) for (const dx of [-7, 0, 7]) for (const dz of [-7, 0, 7]) if (dx || dz) a.push(p.group.position.clone().add(new THREE.Vector3(dx, 0, dz)));
       this.anchors.set(p.id, a);
     }
     return a;
@@ -616,7 +630,7 @@ export class Game {
   private updateMusic(dt: number): void {
     const menu = !!this.hud?.menuOpen;
     this.menuFor = menu ? this.menuFor + dt : 0;
-    const ending = !!(this.cinematic || this.finale || this.rootsEnd || this.obsEnd || this.depart) || !!this.hud?.endingOpen;
+    const ending = !!(this.cinematic || this.finale || this.rootsEnd || this.obsEnd || this.givreEnd || this.depart) || !!this.hud?.endingOpen;
     const pos = this.player.position;
     const place: MusicPlace = ending ? 'fin' : menu && (!this.everStarted || this.menuFor > 2) ? 'titre' : this.musicPlaceAt(pos.x, pos.z);
     this.audio.setMusicPlace(place);
@@ -975,7 +989,7 @@ export class Game {
 
   /** une séquence est en cours (le joueur ne marche pas, pas de menu pause) */
   get busy(): boolean {
-    return !!(this.cinematic || this.rise || this.lift || this.finale || this.bascule || this.passage || this.rootsEnd || this.appel || this.dive || this.ecluse || this.depart || this.obsEnd || this.flight || this.scope);
+    return !!(this.cinematic || this.rise || this.lift || this.finale || this.bascule || this.passage || this.rootsEnd || this.appel || this.dive || this.ecluse || this.depart || this.obsEnd || this.givreEnd || this.flight || this.scope);
   }
 
   /** La transformation : la terre tremble, l'île monte de la mer jusqu'au ciel, le pont s'allume. */
@@ -1225,6 +1239,7 @@ export class Game {
     this.cave.setGlow(mere ? 1 : 0);
     // la Bulle illuminée une fois la Grande Écluse remplie
     this.bubble.setGlow(this.isSolved(GRANDE_ECLUSE.id) ? 1 : 0);
+    this.givre.setGlow(this.isSolved(GRAND_LAC.id) ? 1 : 0);
   }
 
   /** Le phare s'enfonce dans la colline (1) ou se tient à sa place (0) ; son faisceau le suit. */
@@ -1654,7 +1669,7 @@ export class Game {
       ['racines', [...ROOT_PANELS, RACINE_MERE], RACINE_MERE.id],
       ['bulle', [...VASE_PANELS, GRANDE_ECLUSE], GRANDE_ECLUSE.id],
       ['observatoire', [...MOBILE_PANELS, GRAND_MOBILE], GRAND_MOBILE.id],
-      ['givre', FROST_PANELS, null],
+      ['givre', [...FROST_PANELS, GRAND_LAC], GRAND_LAC.id],
     ];
     const marks: MapMark[] = zones.flatMap(([zone, spots, big]) => spots.map((p) => {
       const v = this.panels.get(p.id)!;
@@ -1965,6 +1980,65 @@ export class Game {
     this.scene.add(view.group);
   }
 
+  /** le Grand Lac (ses blocs bougent : leurs collisions suivent) */
+  lake!: SlideView;
+  private lakeBlocks: CircleCollider[] = [];
+  private lakeAt = new THREE.Vector3();
+  private updateLakeBlocks(): void {
+    this.lakeBlocks.forEach((c, i) => {
+      const p = this.lake.stoneWorld(i, this.lakeAt);
+      c.x = p.x;
+      c.z = p.z;
+    });
+  }
+
+  /** la fin du Lac de Givre (le bloc d'or sur l'anneau) */
+  givreEnd: { t: number; shown: boolean; notes: number } | null = null;
+
+  /** Le bloc d'or est en place : une lueur court sous la glace, le lac chante, l'aurore s'allume. */
+  private startGivreEnd(): void {
+    this.givreEnd = { t: 0, shown: false, notes: 0 };
+    this.audio.finale();
+    this.hud?.closeNote();
+    this.noteAt = null;
+  }
+
+  private updateGivreEnd(dt: number): void {
+    const e = this.givreEnd!;
+    e.t += dt;
+    const t = e.t;
+    const S = THREE.MathUtils.smoothstep;
+    this.givre.setGlow(S(t, 0.8, 6));
+    const lakeY = heightAt(GIVRE.x, GIVRE.z);
+    // le lac chante : une note à chaque vague de lumière
+    if (t > 1 && t < 9 && Math.floor((t - 1) / 0.9) >= e.notes) {
+      e.notes++;
+      this.audio.crystal(((e.notes * 3) % 7) + 1);
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * GIVRE.lake * 0.8;
+      this.sparks.burst(new THREE.Vector3(GIVRE.x + Math.cos(a) * r, lakeY + 0.3, GIVRE.z + Math.sin(a) * r), new THREE.Color(['#bff3ff', '#7fe0b0', '#9a8cff', '#ffd36b'][e.notes % 4]!), 18, 2.5);
+    }
+    // on s'élève au-dessus du lac, puis le regard monte vers l'aurore, au nord
+    const k = S(t, 0.3, 8);
+    const pos = new THREE.Vector3(GIVRE.x + 6 * Math.sin(t * 0.12), lakeY + 4 + 16 * k, GIVRE.z + 26 - 6 * k);
+    const look = new THREE.Vector3(GIVRE.x, lakeY + 40 * S(t, 5, 11), GIVRE.z - 60 * S(t, 5, 11));
+    this.cameraOverride = { pos, target: look };
+    if (t >= 12 && !e.shown) {
+      e.shown = true;
+      this.addStory('givre');
+      this.finishSoon();
+    }
+  }
+
+  private endGivreEnd(): void {
+    this.givreEnd = null;
+    this.cameraOverride = null;
+    this.givre.setGlow(1);
+    // on reprend au bord du lac, face au bloc d'or
+    this.player.place(GRAND_LAC.x, GRAND_LAC.z + 14, 0, -0.2);
+    this.persist();
+  }
+
   /** la nacelle à son amarre : contre la galerie, ou sur le ponton de l'île */
   private balloonMooring(at: 'phare' | 'givre'): THREE.Vector3 {
     if (at === 'phare') return new THREE.Vector3(GALLERY_BALLOON.x, galleryY() + 0.85, GALLERY_BALLOON.z);
@@ -2253,6 +2327,7 @@ export class Game {
       if (this.rootsEnd?.shown) this.endRoots();
       if (this.ecluse?.shown) this.endEcluse();
       if (this.obsEnd?.shown) this.endObsEnd();
+      if (this.givreEnd?.shown) this.endGivreEnd();
       if (this.depart?.shown) this.endDepart();
       if (touchInput) {
         touchInput.enabled = true;
@@ -2465,6 +2540,11 @@ export class Game {
       if (this.hud) this.startObsEnd();
       else this.observatory.setGlow(1);
     }
+    // le Grand Lac : le lac chante
+    if (id === GRAND_LAC.id && !this.save.solved.includes(id)) {
+      if (this.hud) this.startGivreEnd();
+      else this.givre.setGlow(1);
+    }
     // la Grande Écluse : la Bulle répond au phare
     if (id === GRANDE_ECLUSE.id && !this.save.solved.includes(id)) {
       if (this.hud) this.startEcluse();
@@ -2667,7 +2747,7 @@ export class Game {
     this.timer.update();
     const dt = Math.min(0.05, this.timer.getDelta());
     this.time += dt;
-    if (!this.rise && !this.lift && !this.finale && !this.bascule && !this.passage && !this.rootsEnd && !this.appel && !this.dive && !this.ecluse && !this.depart && !this.obsEnd && !this.flight) this.player.update(dt);
+    if (!this.rise && !this.lift && !this.finale && !this.bascule && !this.passage && !this.rootsEnd && !this.appel && !this.dive && !this.ecluse && !this.depart && !this.obsEnd && !this.givreEnd && !this.flight) this.player.update(dt);
     if (this.cameraOverride) {
       this.camera.position.copy(this.cameraOverride.pos);
       this.camera.lookAt(this.cameraOverride.target);
@@ -2724,6 +2804,7 @@ export class Game {
     if (this.dive) this.updateDive(dt);
     if (this.ecluse) this.updateEcluse(dt);
     if (this.obsEnd) this.updateObsEnd(dt);
+    if (this.givreEnd) this.updateGivreEnd(dt);
     if (this.depart) this.updateDepart(dt);
     if (this.flight) this.updateFlight(dt);
     if (this.scope) this.updateScope(dt);
@@ -2736,6 +2817,7 @@ export class Game {
     this.checkObsPassage();
     this.updateLighthouseDoor(dt);
     this.updateBalloon(this.time);
+    this.updateLakeBlocks();
     // la neige tombe, l'aurore ondule (la nuit surtout)
     this.givre.update(this.time, dt, this.camera.position, THREE.MathUtils.clamp((this.day - 3.6) / 1.4, 0, 1));
     this.observatory.update(this.time);
@@ -2814,6 +2896,11 @@ export class Game {
     if (frostSpot) {
       const st = standPoint(frostSpot, 1.45);
       this.player.place(st.x, st.z, frostSpot.yaw, -0.62);
+      return;
+    }
+    // le Grand Lac : au bord sud, face au lac
+    if (id === GRAND_LAC.id) {
+      this.player.place(GRAND_LAC.x, GRAND_LAC.z + 14, 0, -0.35);
       return;
     }
     // l'Observatoire : devant un mobile, ou face au Grand Mobile (on lève les yeux)
@@ -3105,6 +3192,9 @@ export class Game {
     } else if (which === 'mobile') {
       this.observatory.setGlow(0);
       this.startObsEnd();
+    } else if (which === 'givre') {
+      this.givre.setGlow(0);
+      this.startGivreEnd();
     } else if (which === 'barque') {
       this.boat.set(true, false);
       this.startDepart();
@@ -3133,6 +3223,10 @@ export class Game {
     if (this.obsEnd) {
       this.obsEnd = null;
       this.observatory.setGlow(this.isSolved(GRAND_MOBILE.id) ? 1 : 0);
+    }
+    if (this.givreEnd) {
+      this.givreEnd = null;
+      this.givre.setGlow(this.isSolved(GRAND_LAC.id) ? 1 : 0);
     }
     if (this.depart) {
       this.depart = null;
@@ -3174,11 +3268,13 @@ export class Game {
       if (this.dive) this.updateDive(0.05);
       if (this.ecluse) this.updateEcluse(0.05);
       if (this.obsEnd) this.updateObsEnd(0.05);
+      if (this.givreEnd) this.updateGivreEnd(0.05);
       if (this.depart) this.updateDepart(0.05);
       if (this.flight) this.updateFlight(0.05);
       if (this.scope) this.updateScope(0.05);
       this.updateFinish();
       this.updateBalloon(this.time);
+      this.updateLakeBlocks();
       this.checkLift();
       this.checkPassage();
       this.checkBubbleStones();

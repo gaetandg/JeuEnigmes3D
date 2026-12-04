@@ -450,6 +450,8 @@ export const FROST_PANELS: PanelSpot[] = Array.from({ length: 8 }, (_, i) => {
     requires: chainReq(seq('g', 8), i, ['grand-mobile']),
   };
 });
+/** le Grand Lac : la grande énigme, à pied, sur le lac gelé (la dernière de l'île) */
+export const GRAND_LAC = { id: 'grand-lac', x: GIVRE.x, z: GIVRE.z, yaw: 0, requires: endReq(seq('g', 8)) };
 /** la montgolfière se pose au sud de l'île, sur un ponton de bois */
 export const GIVRE_LANDING = { x: GIVRE.x, z: GIVRE.z + 34 };
 /** en descendant de la nacelle : à côté, face au lac */

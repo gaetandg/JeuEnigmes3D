@@ -9,6 +9,8 @@ export interface GivreIsland {
   group: THREE.Group;
   /** la neige tombe autour de nous, l'aurore ondule (la nuit surtout : `night` de 0 à 1) */
   update(time: number, dt: number, eye: THREE.Vector3, night: number): void;
+  /** le Grand Lac résolu : une lueur court sous la glace, l'aurore brille même le jour (0 à 1) */
+  setGlow(k: number): void;
 }
 
 /**
@@ -96,14 +98,23 @@ export function buildGivre(colliders: Colliders): GivreIsland {
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   })();
-  const lake = new THREE.Mesh(
-    new THREE.CircleGeometry(GIVRE.lake + 0.6, 64),
-    new THREE.MeshStandardMaterial({ map: lakeTex, roughness: 0.06, metalness: 0.15, emissive: '#2e5a70', emissiveIntensity: 0.12 }),
-  );
+  const lakeMat = new THREE.MeshStandardMaterial({ map: lakeTex, roughness: 0.06, metalness: 0.15, emissive: '#2e5a70', emissiveIntensity: 0.12 });
+  const lake = new THREE.Mesh(new THREE.CircleGeometry(GIVRE.lake + 0.6, 64), lakeMat);
   lake.rotation.x = -Math.PI / 2;
   lake.position.set(GIVRE.x, GIVRE.y - 0.33, GIVRE.z);
   lake.receiveShadow = true;
   g.add(lake);
+  // le lac qui chante (le Grand Lac résolu) : des ondes de lumière partent du centre, sous la glace
+  const waveMat = new THREE.MeshBasicMaterial({ color: '#9ff0ff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const waves = [0, 1, 2].map(() => {
+    const w = new THREE.Mesh(new THREE.RingGeometry(0.95, 1, 64).rotateX(-Math.PI / 2), waveMat.clone());
+    w.position.set(GIVRE.x, GIVRE.y - 0.31, GIVRE.z);
+    w.visible = false;
+    w.renderOrder = 3;
+    g.add(w);
+    return w;
+  });
+  let glow = 0;
 
   // ── des sapins sous la neige (instanciés), sur la rive et vers le bord ──
   const trees: { x: number; z: number; s: number }[] = [];
@@ -252,8 +263,22 @@ export function buildGivre(colliders: Colliders): GivreIsland {
         flakesGeo.attributes.position!.needsUpdate = true;
       }
       auroraMat.uniforms.uTime!.value = time;
-      auroraMat.uniforms.uNight!.value = 0.25 + 0.75 * night;
-      aurora.visible = near || night > 0.3;
+      auroraMat.uniforms.uNight!.value = Math.max(0.25 + 0.75 * night, (0.45 + 0.55 * night) * glow);
+      aurora.visible = near || night > 0.3 || glow > 0;
+      // la lueur sous la glace, et ses ondes
+      lakeMat.emissive.set(glow > 0 ? '#3f8fb0' : '#2e5a70');
+      lakeMat.emissiveIntensity = 0.12 + glow * (0.35 + 0.15 * Math.sin(time * 1.7));
+      waves.forEach((w, i) => {
+        w.visible = glow > 0 && near;
+        if (!w.visible) return;
+        const u = ((time * 0.22 + i / 3) % 1 + 1) % 1;
+        const r = 1 + u * (GIVRE.lake - 1);
+        w.scale.set(r, 1, r);
+        (w.material as THREE.MeshBasicMaterial).opacity = glow * 0.3 * Math.sin(u * Math.PI);
+      });
+    },
+    setGlow(k) {
+      glow = k;
     },
   };
 }

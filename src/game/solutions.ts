@@ -21,7 +21,7 @@ import { ZONE5, ZONE5_GRAND } from '../puzzles/zone5.ts';
 import { ZONE6, ZONE6_MERE } from '../puzzles/zone6.ts';
 import { ZONE7, ZONE7_GRANDE } from '../puzzles/zone7.ts';
 import { ZONE8, ZONE8_GRAND } from '../puzzles/zone8.ts';
-import { ZONE9 } from '../puzzles/zone9.ts';
+import { ZONE9, ZONE9_GRAND } from '../puzzles/zone9.ts';
 import { parseSlide, slide as slideMove, solveSlide } from '../core/slide/index.ts';
 import type { SlidePuzzleDef } from '../core/slide/index.ts';
 import { SECRET_FOLD, SECRET_LIGHT, SECRET_ROOTS, SECRET_SHADOW, SECRET_TILT } from '../puzzles/secrets.ts';
@@ -248,8 +248,8 @@ export function allSolutions(): SolutionGroup[] {
     },
     {
       group: 'Zone 9 · Lac de Givre',
-      legend: `${GRID} Dans l'ordre : la pierre (la dorée, ou une autre désignée par sa case à ce moment-là) et sa flèche (↑ vers le fond, ↓ vers soi).`,
-      items: ZONE9.map((d) => item(d.id, d.id, slideSteps(d))),
+      legend: `${GRID} Dans l'ordre : la pierre (la dorée, ou une autre désignée par sa case à ce moment-là) et sa flèche (↑ vers le fond, ↓ vers soi). Grand Lac : vu du ponton (↑ = vers le nord), on pousse le bloc dans le sens de la flèche en se tenant du côté opposé.`,
+      items: [...ZONE9.map((d) => item(d.id, d.id, slideSteps(d))), item(ZONE9_GRAND.id, 'Grand Lac', slideSteps(ZONE9_GRAND))],
     },
     {
       group: 'Éclats (secrets)',
