@@ -30,7 +30,7 @@ test.beforeEach(async ({ page }) => {
 test('le jeu démarre sans erreur et seul le premier panneau est allumé', async ({ page }) => {
   await boot(page);
   const panels = await page.evaluate(() => window.__game.panels());
-  expect(panels).toHaveLength(103);
+  expect(panels).toHaveLength(104);
   expect(panels.filter((p) => p.powered && !p.id.startsWith('eclat-')).map((p) => p.id)).toEqual(['a1']);
   await page.screenshot({ path: 'test-results/depart.png' });
   expect(errors).toEqual([]);
@@ -1035,7 +1035,7 @@ test('le Lac de Givre : la montgolfière de la galerie, une table de glisse, et 
   // la carte du gardien a désormais son médaillon du Lac de Givre, avec ses huit lanternes
   const map = await page.evaluate(() => window.__game.map());
   expect(map.givre).toBe(true);
-  expect(map.marks.filter((m) => m.zone === 'givre')).toHaveLength(8);
+  expect(map.marks.filter((m) => m.zone === 'givre')).toHaveLength(9);
   const p = await page.evaluate(() => window.__game.player());
   expect(Math.hypot(p.x - 40, p.z + 640)).toBeLessThan(40);
   // g1 : la pierre dorée vers l'est (jusqu'au pilier), puis vers le bas : sur l'anneau
@@ -1072,5 +1072,47 @@ test('le Lac de Givre : la montgolfière de la galerie, une table de glisse, et 
   expect(Math.hypot(home.x, home.z + 112)).toBeLessThan(4.1);
   expect(home.y).toBeGreaterThan(50);
   expect((await page.evaluate(() => window.__game.balloon())).at).toBe('phare');
+  expect(errors).toEqual([]);
+});
+
+test('le Grand Lac : de gros blocs sur la glace, qu’on pousse à pied en se tenant derrière', async ({ page }) => {
+  test.setTimeout(180_000);
+  await boot(page);
+  await page.evaluate(() => window.__game.cheat('before', 'grand-lac'));
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
+  await page.evaluate(() => {
+    window.__game.view('grand-lac');
+    window.__game.advance(0.3);
+  });
+  expect((await page.evaluate(() => window.__game.panels())).find((x) => x.id === 'grand-lac')!.powered).toBe(true);
+  await page.screenshot({ path: 'test-results/grand-lac.png' });
+  // le plateau : 7 × 7 cases de 3 m, centré sur le lac ; la rangée 0 au nord
+  const at = (x: number, y: number) => ({ x: 40 + (x - 3) * 3, z: -640 + (y - 3) * 3 });
+  const YAW = [0, -Math.PI / 2, Math.PI, Math.PI / 2];
+  const DX = [0, 1, 0, -1];
+  const DY = [-1, 0, 1, 0];
+  const push = async (stone: number, dir: number) => {
+    const st = (await page.evaluate(() => window.__game.state('grand-lac')))!;
+    const cell = st[stone]!;
+    const p = at((cell % 7) - DX[dir]!, Math.floor(cell / 7) - DY[dir]!);
+    await page.evaluate(([x, z, yaw]) => window.__game.teleport(x!, z!, yaw!, -0.3), [p.x, p.z, YAW[dir]!]);
+    const r = await page.evaluate((k) => window.__game.interact('grand-lac', k), stone);
+    await page.evaluate(() => window.__game.advance(1.2));
+    return r;
+  };
+  // pas de quoi se tenir derrière le bloc B (un trou d'eau) : on ne peut pas le pousser vers l'ouest
+  expect(await push(2, 3)).toBe('denied');
+  // on ne marche pas dans un trou d'eau
+  await page.evaluate(() => {
+    window.__game.teleport(34, -643, -Math.PI / 2, 0);
+    window.__game.move(1, 0, 2);
+  });
+  expect((await page.evaluate(() => window.__game.player())).x).toBeLessThan(39);
+  // la solution (13 poussées), chaque fois depuis la case derrière le bloc
+  const moves = [[0, 2], [0, 3], [2, 0], [2, 3], [2, 3], [2, 0], [2, 1], [2, 2], [0, 1], [0, 0], [0, 1], [0, 2], [0, 3]];
+  for (const [stone, dir] of moves) expect(await push(stone!, dir!)).toBe('ok');
+  expect((await page.evaluate(() => window.__game.panels())).find((x) => x.id === 'grand-lac')!.solved).toBe(true);
+  const map = await page.evaluate(() => window.__game.map());
+  expect(map.marks.find((m) => m.id === 'grand-lac')).toMatchObject({ zone: 'givre', state: 'solved', big: true });
   expect(errors).toEqual([]);
 });

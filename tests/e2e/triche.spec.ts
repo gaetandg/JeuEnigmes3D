@@ -429,7 +429,7 @@ test('menu triche : les solutions de toutes les énigmes, en texte, l’énigme 
   await page.locator('[data-cheat="target"]').selectOption('p6');
   await page.locator('details.solutions > summary').click();
   const list = page.locator('.sol-list');
-  await expect(list.locator('.sol-item')).toHaveCount(103, { timeout: 15_000 });
+  await expect(list.locator('.sol-item')).toHaveCount(104, { timeout: 15_000 });
   await expect(list.locator('h4')).toHaveCount(10);
   await expect(list.locator('.sol-item[data-id="p6"]')).toContainText('rabattre la droite sur la gauche (clic droit)');
   await expect(list.locator('.sol-item.current')).toHaveAttribute('data-id', 'p6');
@@ -536,5 +536,29 @@ test('la fin du Grand Mobile : la montgolfière monte s’amarrer à la galerie,
   const p = await page.evaluate(() => window.__game.player());
   expect(Math.hypot(p.x, p.z + 112)).toBeLessThan(4.1);
   expect(p.y).toBeGreaterThan(50);
+  expect(errors).toEqual([]);
+});
+
+test('la fin du Grand Lac : le lac chante, l’aurore s’allume, et l’on reprend au bord du lac', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('keep')) localStorage.clear();
+  });
+  await page.goto('./?debug');
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
+  await page.locator('[data-action="start"]').click();
+  await page.evaluate(() => {
+    window.__game.cheat('before', 'grand-lac');
+    window.__game.solve('grand-lac');
+  });
+  await page.evaluate(() => window.__game.advance(6));
+  await page.screenshot({ path: 'test-results/grand-lac-fin.png' });
+  await page.evaluate(() => window.__game.advance(8));
+  await expect(page.locator('.finale')).toHaveCount(0);
+  await expect(page.locator('.journal-list')).toContainText('le lac se met à chanter');
+  const p = await page.evaluate(() => window.__game.player());
+  expect(Math.hypot(p.x - 40, p.z + 626)).toBeLessThan(2);
   expect(errors).toEqual([]);
 });

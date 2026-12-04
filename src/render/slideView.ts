@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DX, DY, isSolved, nextSlide, slide, solveSlide, startSlide } from '../core/slide/index.ts';
+import { DX, DY, canPush, isSolved, nextSlide, slide, solveSlide, startSlide } from '../core/slide/index.ts';
 import type { SlideDir, SlidePuzzle, SlideState } from '../core/slide/index.ts';
 import { heightAt } from '../world/terrain.ts';
 import { stoneMaterial } from '../world/props.ts';
@@ -13,6 +13,13 @@ export interface SlidePlacement {
   yaw: number;
   /** taille d'une case (m) */
   cell: number;
+  /**
+   * « table » : un plateau sur un socle, on choisit une pierre puis sa direction ; « lac » : le
+   * Grand Lac, à même la glace, de gros blocs qu'on pousse à pied (vers l'opposé de là où l'on est)
+   */
+  kind?: 'table' | 'lake';
+  /** hauteur de la glace (le lac) */
+  y?: number;
 }
 
 /** une flèche : 100 + direction ; la pierre de remise à zéro */
@@ -138,7 +145,13 @@ interface Anim {
 export class SlideView implements PuzzleView {
   readonly group = new THREE.Group();
   readonly pickables: THREE.Mesh[] = [];
-  readonly reach = 3.8;
+  readonly reach: number;
+  /** le regard du joueur (le Grand Lac : on pousse depuis là où l'on se tient) */
+  static viewer: THREE.Camera | null = null;
+  /** le Grand Lac : à pied, sans socle */
+  readonly lake: boolean;
+  /** l'aide, à pied : où se tenir pour pousser */
+  private standMark: THREE.Mesh | null = null;
   state: number[] = [];
   solved = false;
   powered = false;
@@ -179,30 +192,41 @@ export class SlideView implements PuzzleView {
 
   constructor(readonly puzzle: SlidePuzzle, readonly place: SlidePlacement) {
     const c = (this.c = place.cell);
+    this.lake = place.kind === 'lake';
+    this.reach = this.lake ? 7 : 3.8;
     this.s = startSlide(puzzle);
     this.state = this.encode();
     const W = puzzle.width * c;
     const D = puzzle.height * c;
     this.group.name = `glisse ${puzzle.id}`;
-    this.group.position.set(place.x, heightAt(place.x, place.z), place.z);
+    this.group.position.set(place.x, place.y ?? heightAt(place.x, place.z), place.z);
     this.group.rotation.y = place.yaw;
-    // le socle : un bloc de pierre enneigé
     const stone = stoneMaterial('#b9c3cc');
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(W * 0.45, this.topY - 0.06, D * 0.45), stone);
-    leg.position.y = (this.topY - 0.06) / 2;
-    leg.castShadow = leg.receiveShadow = true;
-    this.group.add(leg);
-    const snowCap = new THREE.Mesh(new THREE.BoxGeometry(W * 0.5, 0.06, D * 0.5), new THREE.MeshStandardMaterial({ color: '#f4f8fb', roughness: 0.9 }));
-    snowCap.position.y = 0.04;
-    this.group.add(snowCap);
+    this.frameMat = new THREE.MeshStandardMaterial({ color: '#7d8a96', roughness: 0.55, metalness: 0.2, emissive: '#000000' });
+    if (this.lake) {
+      // à même la glace : un liseré de givre autour de l'aire de jeu (il rougit, il dore)
+      this.topY = 0.04;
+      const rim = new THREE.Mesh(new THREE.RingGeometry(Math.max(W, D) * 0.72, Math.max(W, D) * 0.75, 48), this.frameMat);
+      rim.rotation.x = -Math.PI / 2;
+      rim.position.y = 0.01;
+      this.group.add(rim);
+    } else {
+      // le socle : un bloc de pierre enneigé
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(W * 0.45, this.topY - 0.06, D * 0.45), stone);
+      leg.position.y = (this.topY - 0.06) / 2;
+      leg.castShadow = leg.receiveShadow = true;
+      this.group.add(leg);
+      const snowCap = new THREE.Mesh(new THREE.BoxGeometry(W * 0.5, 0.06, D * 0.5), new THREE.MeshStandardMaterial({ color: '#f4f8fb', roughness: 0.9 }));
+      snowCap.position.y = 0.04;
+      this.group.add(snowCap);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(W + c * 0.5, c * 0.25, D + c * 0.5), this.frameMat);
+      frame.position.y = -c * 0.13;
+      frame.castShadow = frame.receiveShadow = true;
+      this.board.add(frame);
+    }
     this.board.position.y = this.topY;
     this.group.add(this.board);
-    this.frameMat = new THREE.MeshStandardMaterial({ color: '#7d8a96', roughness: 0.55, metalness: 0.2, emissive: '#000000' });
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(W + c * 0.5, c * 0.25, D + c * 0.5), this.frameMat);
-    frame.position.y = -c * 0.13;
-    frame.castShadow = frame.receiveShadow = true;
-    this.board.add(frame);
-    const top = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ map: iceTexture(puzzle), roughness: 0.15, metalness: 0.05 }));
+    const top = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ map: iceTexture(puzzle), roughness: 0.15, metalness: 0.05, transparent: this.lake, opacity: this.lake ? 0.6 : 1 }));
     top.rotation.x = -Math.PI / 2;
     top.position.y = 0.002;
     top.receiveShadow = true;
@@ -241,21 +265,23 @@ export class SlideView implements PuzzleView {
     if (blades.length) mergeMeshes(blades, this.board, iceMat).castShadow = true;
     // les pierres : la dorée, puis les autres (des palets de granit poli)
     this.board.add(this.detail);
-    const body = new THREE.CylinderGeometry(c * 0.34, c * 0.37, c * 0.24, 20);
-    const knob = new THREE.SphereGeometry(c * 0.11, 12, 8);
+    const body = this.lake ? new THREE.BoxGeometry(c * 0.78, c * 0.62, c * 0.78) : new THREE.CylinderGeometry(c * 0.34, c * 0.37, c * 0.24, 20);
+    const knob = this.lake ? new THREE.BoxGeometry(c * 0.5, c * 0.08, c * 0.5) : new THREE.SphereGeometry(c * 0.11, 12, 8);
     puzzle.start.forEach((_, i) => {
       const mat = new THREE.MeshStandardMaterial({ color: STONE_COLORS[Math.min(i, STONE_COLORS.length - 1)], roughness: i === 0 ? 0.25 : 0.45, metalness: i === 0 ? 0.6 : 0.1, emissive: '#000000' });
       const g = new THREE.Group();
       const b = new THREE.Mesh(body, mat);
-      b.position.y = c * 0.12;
+      b.position.y = this.lake ? c * 0.31 : c * 0.12;
       b.castShadow = true;
       const k = new THREE.Mesh(knob, mat);
-      k.position.y = c * 0.26;
+      k.position.y = this.lake ? c * 0.66 : c * 0.26;
       g.add(b, k);
       this.detail.add(g);
-      const pick = new THREE.Mesh(new THREE.CylinderGeometry(c * 0.46, c * 0.46, c * 0.6, 8), new THREE.MeshBasicMaterial({ visible: false }));
-      pick.position.y = c * 0.2;
-      pick.userData = { panel: this, k: i, aim: new THREE.Vector3(0, c * 0.15, 0) };
+      const pick = this.lake
+        ? new THREE.Mesh(new THREE.BoxGeometry(c * 0.84, c * 0.72, c * 0.84), new THREE.MeshBasicMaterial({ visible: false }))
+        : new THREE.Mesh(new THREE.CylinderGeometry(c * 0.46, c * 0.46, c * 0.6, 8), new THREE.MeshBasicMaterial({ visible: false }));
+      pick.position.y = this.lake ? c * 0.34 : c * 0.2;
+      pick.userData = { panel: this, k: i, aim: new THREE.Vector3(0, this.lake ? c * 0.1 : c * 0.15, 0) };
       g.add(pick);
       this.pickables.push(pick);
       this.stones.push({ mesh: g, mat, pick });
@@ -298,8 +324,102 @@ export class SlideView implements PuzzleView {
     rp.userData = { panel: this, k: SLIDE_RESET };
     this.board.add(rp);
     this.pickables.push(rp);
+    if (this.lake) {
+      // l'aide, à pied : un anneau sur la glace, là où se tenir pour pousser
+      const mark = new THREE.Mesh(new THREE.RingGeometry(c * 0.22, c * 0.36, 32).rotateX(-Math.PI / 2), this.ghostMat);
+      mark.visible = false;
+      mark.renderOrder = 5;
+      this.board.add(mark);
+      this.standMark = mark;
+    }
     this.placeStones();
     this.setPowered(false);
+  }
+
+  /**
+   * Le Grand Lac : on pousse un bloc droit devant soi, vers l'opposé de là où l'on se tient (l'axe
+   * le plus franc). null : personne pour pousser.
+   */
+  pushDir(k: number): SlideDir | null {
+    const v = SlideView.viewer;
+    if (!v || k < 0 || k >= this.stones.length) return null;
+    this.board.updateWorldMatrix(true, false);
+    const eye = this.board.worldToLocal(v.getWorldPosition(new THREE.Vector3()));
+    const at = this.posOf(this.s.pos[k]!);
+    const dx = at.x - eye.x;
+    const dz = at.z - eye.z;
+    if (Math.abs(dx) > Math.abs(dz)) return dx > 0 ? 1 : 3;
+    return dz > 0 ? 2 : 0;
+  }
+
+  /** Grand Lac : la position (monde) du bloc i, glissade comprise (pour les collisions). */
+  stoneWorld(i: number, out: THREE.Vector3): THREE.Vector3 {
+    this.board.updateWorldMatrix(true, false);
+    return this.board.localToWorld(out.copy(this.stones[i]!.mesh.position));
+  }
+
+  get stoneCount(): number {
+    return this.stones.length;
+  }
+
+  /** la case sous un point du monde (−1 : hors du plateau) */
+  cellAt(x: number, z: number): number {
+    this.board.updateWorldMatrix(true, false);
+    const p = this.board.worldToLocal(new THREE.Vector3(x, this.group.position.y, z));
+    const { width: w, height: h } = this.puzzle;
+    const cx = Math.floor(p.x / this.c + w / 2);
+    const cy = Math.floor(p.z / this.c + h / 2);
+    if (cx < 0 || cy < 0 || cx >= w || cy >= h) return -1;
+    return cy * w + cx;
+  }
+
+  /** Grand Lac : de l'eau sous ce point (un trou, ou une glace fêlée qui a cédé) ? Le cœur de la case. */
+  waterAt(x: number, z: number): boolean {
+    const i = this.cellAt(x, z);
+    if (i < 0) return false;
+    const p = this.board.worldToLocal(new THREE.Vector3(x, this.group.position.y, z));
+    const fx = p.x / this.c + this.puzzle.width / 2;
+    const fz = p.z / this.c + this.puzzle.height / 2;
+    if (Math.abs(fx - Math.floor(fx) - 0.5) > 0.36 || Math.abs(fz - Math.floor(fz) - 0.5) > 0.36) return false;
+    if (this.puzzle.cells[i]!.kind === 'hole') return true;
+    const ci = this.puzzle.cracks.indexOf(i);
+    return ci >= 0 && (this.s.broken & (1 << ci)) !== 0;
+  }
+
+  /** Grand Lac : les obstacles fixes (monde) : piliers (cercles) et lames (segments). */
+  obstacles(): { circles: { x: number; z: number; r: number }[]; segments: { ax: number; az: number; bx: number; bz: number }[] } {
+    this.board.updateWorldMatrix(true, false);
+    const circles: { x: number; z: number; r: number }[] = [];
+    const segments: { ax: number; az: number; bx: number; bz: number }[] = [];
+    const w = this.puzzle.width;
+    this.puzzle.cells.forEach((cell, i) => {
+      const at = this.cellPos(i % w, Math.floor(i / w), 0);
+      if (cell.kind === 'pillar') {
+        const p = this.board.localToWorld(at.clone());
+        circles.push({ x: p.x, z: p.z, r: this.c * 0.4 });
+      } else if (cell.kind === 'deflector') {
+        const t = cell.d === '/' ? Math.PI / 4 : -Math.PI / 4;
+        const ex = Math.cos(t) * this.c * 0.62;
+        const ez = -Math.sin(t) * this.c * 0.62;
+        const a = this.board.localToWorld(new THREE.Vector3(at.x - ex, 0, at.z - ez));
+        const b = this.board.localToWorld(new THREE.Vector3(at.x + ex, 0, at.z + ez));
+        segments.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z });
+      }
+    });
+    return { circles, segments };
+  }
+
+  /** Lance une pierre (déjà vérifié : elle peut partir). */
+  private launch(stone: number, dir: SlideDir): InteractResult {
+    const r = slide(this.puzzle, this.s, stone, dir);
+    if (!r) return 'denied';
+    this.hintK = null;
+    this.clearGhost();
+    this.anim = { stone, path: r.path, t: 0, fell: r.fell, next: r.state };
+    this.selected = null;
+    this.placeArrows();
+    this.onSlide?.((r.path.length - 1) / SPEED);
+    return 'ok';
   }
 
   get id(): string {
@@ -405,23 +525,36 @@ export class SlideView implements PuzzleView {
       this.ghost = null;
       return this.hintK;
     }
-    // d'abord la bonne pierre, puis la bonne flèche
-    this.hintK = this.selected === m.stone ? SLIDE_ARROW + m.dir : m.stone;
+    // d'abord la bonne pierre, puis la bonne flèche (à pied : le bon bloc, et où se tenir)
+    this.hintK = this.lake ? m.stone : this.selected === m.stone ? SLIDE_ARROW + m.dir : m.stone;
     const r = slide(this.puzzle, this.s, m.stone, m.dir);
     if (r && (!this.ghost || this.ghost.path.join() !== r.path.join())) this.showGhost(r.path);
+    if (this.standMark) {
+      const at = this.s.pos[m.stone]!;
+      const w = this.puzzle.width;
+      this.standMark.position.copy(this.cellPos((at % w) - DX[m.dir], Math.floor(at / w) - DY[m.dir], 0.03));
+    }
     return this.hintK;
   }
 
   /** En visant une direction : la trace de la glissade, des points lumineux sur la glace. */
   private showTrail(time: number): void {
     const k = this.hovered;
-    const on = k !== null && k >= SLIDE_ARROW && k < SLIDE_ARROW + 4 && this.selected !== null && !this.anim && !this.solved;
-    const key = on ? `${k}|${this.selected}|${this.state.join(',')}` : '';
+    // à pied : viser un bloc montre où il partirait si on le poussait d'ici (rien si on ne peut pas)
+    let stone = this.selected;
+    let dir: SlideDir | null = k !== null && k >= SLIDE_ARROW && k < SLIDE_ARROW + 4 ? ((k - SLIDE_ARROW) as SlideDir) : null;
+    if (this.lake && k !== null && k < this.stones.length) {
+      stone = k;
+      dir = this.pushDir(k);
+      if (dir !== null && !canPush(this.puzzle, this.s, k, dir)) dir = null;
+    }
+    const on = dir !== null && stone !== null && !this.anim && !this.solved && this.failTimer <= 0;
+    const key = on ? `${dir}|${stone}|${this.state.join(',')}` : '';
     if (key !== this.trailKey) {
       this.trailKey = key;
       for (const d of this.trail) d.visible = false;
       if (on) {
-        const r = slide(this.puzzle, this.s, this.selected!, (k! - SLIDE_ARROW) as SlideDir);
+        const r = slide(this.puzzle, this.s, stone!, dir!);
         if (r) {
           r.path.slice(1).forEach((cell, i) => {
             const dot = this.trail[i];
@@ -440,7 +573,7 @@ export class SlideView implements PuzzleView {
   /** La pierre fantôme : la glissade à faire, en boucle. */
   private showGhost(path: number[]): void {
     if (!this.ghost) {
-      const geo = new THREE.CylinderGeometry(this.c * 0.34, this.c * 0.37, this.c * 0.24, 20);
+      const geo = this.lake ? new THREE.BoxGeometry(this.c * 0.78, this.c * 0.62, this.c * 0.78) : new THREE.CylinderGeometry(this.c * 0.34, this.c * 0.37, this.c * 0.24, 20);
       const mesh = new THREE.Mesh(geo, this.ghostMat);
       mesh.renderOrder = 5;
       this.board.add(mesh);
@@ -477,6 +610,14 @@ export class SlideView implements PuzzleView {
       this.applyState([], true);
       return 'ok';
     }
+    if (this.lake) {
+      // à pied : le bloc part droit devant soi, s'il y a de quoi se tenir derrière lui
+      if (reverse) return 'denied';
+      if (k < 0 || k >= this.stones.length) return 'locked';
+      const dir = this.pushDir(k);
+      if (dir === null || !canPush(this.puzzle, this.s, k, dir)) return 'denied';
+      return this.launch(k, dir);
+    }
     // clic droit : on repose la pierre choisie
     if (reverse) {
       if (this.selected === null) return 'denied';
@@ -486,16 +627,7 @@ export class SlideView implements PuzzleView {
     }
     if (k >= SLIDE_ARROW && k < SLIDE_ARROW + 4) {
       if (this.selected === null) return 'denied';
-      const dir = (k - SLIDE_ARROW) as SlideDir;
-      const r = slide(this.puzzle, this.s, this.selected, dir);
-      if (!r) return 'denied';
-      this.hintK = null;
-      this.clearGhost();
-      this.anim = { stone: this.selected, path: r.path, t: 0, fell: r.fell, next: r.state };
-      this.selected = null;
-      this.placeArrows();
-      this.onSlide?.((r.path.length - 1) / SPEED);
-      return 'ok';
+      return this.launch(this.selected, (k - SLIDE_ARROW) as SlideDir);
     }
     if (k < 0 || k >= this.stones.length) return 'locked';
     // choisir une pierre (ou la reposer en la recliquant)
@@ -559,7 +691,7 @@ export class SlideView implements PuzzleView {
       const p1 = this.posOf(a.path[j + 1]!);
       const m = this.stones[a.stone]!.mesh;
       m.position.lerpVectors(p0, p1, f);
-      m.rotation.y += dt * 4;
+      if (!this.lake) m.rotation.y += dt * 4;
       // la glace fêlée cède derrière elle
       for (let q = 1; q <= j; q++) {
         const ci = this.puzzle.cracks.indexOf(a.path[q - 1]!);
@@ -616,6 +748,7 @@ export class SlideView implements PuzzleView {
     if (this.hovered === SLIDE_RESET) this.resetMat.emissive.set('#6b5320');
     else if (this.hintK === SLIDE_RESET && !this.solved) this.resetMat.emissive.set('#2a8fb0').multiplyScalar(pulse(time));
     else this.resetMat.emissive.set('#000000');
+    if (this.standMark) this.standMark.visible = !!this.ghost;
     // la glissade fantôme (aide)
     if (this.ghost) {
       const g = this.ghost;
@@ -624,7 +757,8 @@ export class SlideView implements PuzzleView {
       const t = ((time - g.t0) % PERIOD + PERIOD) % PERIOD;
       const u = Math.min(steps, Math.max(0, t - 0.4) * SPEED);
       const j = Math.min(steps - 1, Math.floor(u));
-      g.mesh.position.lerpVectors(this.posOf(g.path[j]!, this.c * 0.13), this.posOf(g.path[j + 1]!, this.c * 0.13), u - j);
+      const gy = this.c * (this.lake ? 0.31 : 0.13);
+      g.mesh.position.lerpVectors(this.posOf(g.path[j]!, gy), this.posOf(g.path[j + 1]!, gy), u - j);
       this.ghostMat.opacity = 0.55 * Math.min(1, t / 0.3) * Math.min(1, Math.max(0, (PERIOD - t) / 0.4));
       if (this.solved || this.anim) this.clearGhost();
     }
