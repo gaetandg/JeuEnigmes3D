@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { deflect, isSolved, nextSlide, parseSlide, slide, solveSlide, startSlide } from '../../src/core/slide/index.ts';
+
+const P = (grid: string) => parseSlide({ id: 't', grid });
+
+describe('glissade : une pierre glisse jusqu\'à buter', () => {
+  it('jusqu\'au bord, ou jusqu\'au pilier', () => {
+    const p = P(String.raw`
+      G . . #
+      . . . .
+      . . . *`);
+    const s = startSlide(p);
+    expect(slide(p, s, 0, 1)!.state.pos[0]).toBe(2); // s'arrête devant le pilier
+    expect(slide(p, s, 0, 2)!.state.pos[0]).toBe(8); // jusqu'au bord du bas
+    expect(slide(p, s, 0, 0)).toBeNull(); // déjà contre le bord
+  });
+  it('une autre pierre sert d\'appui', () => {
+    const p = P(String.raw`
+      G . . A
+      . . . .
+      . . * .`);
+    const s = startSlide(p);
+    const r = slide(p, s, 0, 1)!;
+    expect(r.state.pos).toEqual([2, 3]);
+    // puis vers le bas : jusqu'à l'anneau ? non, jusqu'au bord ; l'anneau n'arrête pas
+    expect(slide(p, r.state, 0, 2)!.state.pos[0]).toBe(10);
+    expect(isSolved(p, slide(p, r.state, 0, 2)!.state)).toBe(true);
+  });
+  it('les déflecteurs renvoient à angle droit (comme les miroirs)', () => {
+    expect(deflect('/', 1)).toBe(0);
+    expect(deflect('/', 2)).toBe(3);
+    expect(deflect('\\', 1)).toBe(2);
+    expect(deflect('\\', 0)).toBe(3);
+    const p = P(String.raw`
+      . . . .
+      G . / .
+      . . . *`);
+    // vers l'est, le « / » la renvoie vers le nord : elle finit en haut, sur le déflecteur passé
+    const r = slide(p, startSlide(p), 0, 1)!;
+    expect(r.state.pos[0]).toBe(2);
+    expect(r.path).toEqual([4, 5, 6, 2]);
+  });
+  it('un trou d\'eau : tout revient au départ', () => {
+    const p = P(String.raw`
+      G . x .
+      A . . *`);
+    const s = { pos: [0, 4], broken: 0 };
+    const r = slide(p, s, 0, 1)!;
+    expect(r.fell).toBe(true);
+    expect(r.state).toEqual(startSlide(p));
+  });
+  it('la glace fêlée ne se traverse qu\'une fois', () => {
+    const p = P(String.raw`
+      G ~ . #
+      . . . *`);
+    const s1 = slide(p, startSlide(p), 0, 1)!;
+    expect(s1.fell).toBe(false);
+    expect(s1.state.pos[0]).toBe(2);
+    expect(s1.state.broken).toBe(1);
+    // revenir par-dessus : elle cède
+    const back = slide(p, s1.state, 0, 3)!;
+    expect(back.fell).toBe(true);
+  });
+  it('tourner sans fin entre des déflecteurs : le geste est refusé', () => {
+    const p = P(String.raw`
+      \ . /
+      . G .
+      / . \
+      . * .`);
+    // la pierre monte, part à l'ouest… et boucle sur le carré de déflecteurs
+    const s = startSlide(p);
+    const r = slide(p, s, 0, 0);
+    expect(r === null || r.path.length < 20).toBe(true);
+  });
+  it('le solveur trouve le plus court chemin, et l\'aide le premier geste', () => {
+    const p = P(String.raw`
+      G . . . A
+      . # . . .
+      . . . . .
+      . * . . .`);
+    const r = solveSlide(p);
+    expect(r.minMoves).not.toBeNull();
+    let s = startSlide(p);
+    for (const m of r.path!) s = slide(p, s, m.stone, m.dir)!.state;
+    expect(isSolved(p, s)).toBe(true);
+    expect(nextSlide(p, startSlide(p))).toEqual(r.path![0]);
+  });
+});

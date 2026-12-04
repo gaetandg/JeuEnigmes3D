@@ -429,8 +429,8 @@ test('menu triche : les solutions de toutes les énigmes, en texte, l’énigme 
   await page.locator('[data-cheat="target"]').selectOption('p6');
   await page.locator('details.solutions > summary').click();
   const list = page.locator('.sol-list');
-  await expect(list.locator('.sol-item')).toHaveCount(95, { timeout: 15_000 });
-  await expect(list.locator('h4')).toHaveCount(9);
+  await expect(list.locator('.sol-item')).toHaveCount(103, { timeout: 15_000 });
+  await expect(list.locator('h4')).toHaveCount(10);
   await expect(list.locator('.sol-item[data-id="p6"]')).toContainText('rabattre la droite sur la gauche (clic droit)');
   await expect(list.locator('.sol-item.current')).toHaveAttribute('data-id', 'p6');
   await page.locator('[data-cheat="target"]').selectOption('m1');

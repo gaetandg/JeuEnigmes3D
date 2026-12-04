@@ -5,7 +5,7 @@ set -euo pipefail
 src="${1:?dossier des fichiers}"
 out="$(dirname "$0")/../public/music"
 mkdir -p "$out"
-places="titre jardin atelier cloitre phare ciel racines bulle observatoire echos fin"
+places="titre jardin atelier cloitre phare ciel racines bulle observatoire echos givre fin"
 lines=()
 for place in $places; do
   f=$(find "$src" -maxdepth 1 -type f -iname "$place.*" | head -n 1)

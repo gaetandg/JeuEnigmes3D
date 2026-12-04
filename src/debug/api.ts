@@ -115,6 +115,10 @@ export function exposeDebugApi(game: Game): void {
     aimEcho: (kind: EchoLang, tier: number) => game.aimAtEchoButton(kind, tier),
     /** le bouton de taille visé (null : aucun) */
     hoveredEcho: () => (game.hoveredEcho ? { kind: game.hoveredEcho.userData.echo as string, tier: game.hoveredEcho.userData.tier as number } : null),
+    /** la montgolfière : visible, où elle attend, en vol, survolée ; partir */
+    balloon: () => ({ visible: game.balloon.group.visible, at: game.balloonAt, flying: !!game.flight, hovered: game.hoveredBalloon, givre: !!game.save.givre }),
+    startFlight: () => game.startFlight(),
+    aimBalloon: () => game.aimAtBalloon(),
     /** la musique : réglage, lieu, morceau entendu, silence entre deux passages, musique générée */
     music: () => game.audio.musicState(),
     /** tests : les morceaux disponibles (lieu → fichier dans music/) */

@@ -19,9 +19,10 @@ export type MusicPlace =
   | 'bulle'
   | 'observatoire'
   | 'echos'
+  | 'givre'
   | 'fin';
 
-export const MUSIC_PLACES: MusicPlace[] = ['titre', 'jardin', 'atelier', 'cloitre', 'phare', 'ciel', 'racines', 'bulle', 'observatoire', 'echos', 'fin'];
+export const MUSIC_PLACES: MusicPlace[] = ['titre', 'jardin', 'atelier', 'cloitre', 'phare', 'ciel', 'racines', 'bulle', 'observatoire', 'echos', 'givre', 'fin'];
 
 /**
  * Les morceaux présents dans public/music/ (nom de fichier par lieu). Un lieu absent d'ici joue

@@ -30,7 +30,7 @@ test.beforeEach(async ({ page }) => {
 test('le jeu démarre sans erreur et seul le premier panneau est allumé', async ({ page }) => {
   await boot(page);
   const panels = await page.evaluate(() => window.__game.panels());
-  expect(panels).toHaveLength(95);
+  expect(panels).toHaveLength(103);
   expect(panels.filter((p) => p.powered && !p.id.startsWith('eclat-')).map((p) => p.id)).toEqual(['a1']);
   await page.screenshot({ path: 'test-results/depart.png' });
   expect(errors).toEqual([]);
@@ -989,5 +989,75 @@ test("l'Observatoire : la porte du phare s'ouvre après la Bulle, les mobiles se
   const out = await page.evaluate(() => window.__game.player());
   expect(out.y).toBeLessThan(100);
   expect(Math.hypot(out.x - Math.sin(Math.PI / 8) * 10.5, out.z - (-112 + Math.cos(Math.PI / 8) * 10.5))).toBeLessThan(1);
+  expect(errors).toEqual([]);
+});
+
+test('le Lac de Givre : la montgolfière de la galerie, une table de glisse, et le retour', async ({ page }) => {
+  test.setTimeout(240_000);
+  await boot(page);
+  await page.evaluate(() => sessionStorage.setItem('keep', '1'));
+  // avant la fin de l'Observatoire, pas de montgolfière
+  expect((await page.evaluate(() => window.__game.balloon())).visible).toBe(false);
+  await page.evaluate(() => window.__game.cheat('upto', 'grand-mobile'));
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
+  // sur la galerie du phare : la montgolfière est amarrée, on la vise
+  await page.evaluate(() => {
+    window.__game.teleport(-1.2, -112 - 3.4, 0, 0);
+    window.__game.advance(0.2);
+  });
+  const aimed = await page
+    .waitForFunction(() => {
+      window.__game.aimBalloon();
+      return window.__game.balloon().hovered;
+    }, null, { timeout: 15_000 })
+    .then(() => true, () => false);
+  expect(aimed).toBe(true);
+  expect((await page.evaluate(() => window.__game.balloon())).at).toBe('phare');
+  // le vol : on s'élève, on traverse la mer, on se pose sur l'île
+  await page.evaluate(() => {
+    window.__game.startFlight();
+    window.__game.advance(8);
+  });
+  expect((await page.evaluate(() => window.__game.balloon())).flying).toBe(true);
+  await page.screenshot({ path: 'test-results/givre-vol.png' });
+  await page.evaluate(() => window.__game.advance(9));
+  const b = await page.evaluate(() => window.__game.balloon());
+  expect(b).toMatchObject({ flying: false, at: 'givre', givre: true });
+  const p = await page.evaluate(() => window.__game.player());
+  expect(Math.hypot(p.x - 40, p.z + 640)).toBeLessThan(40);
+  // g1 : la pierre dorée vers l'est (jusqu'au pilier), puis vers le bas : sur l'anneau
+  await page.evaluate(() => {
+    window.__game.view('g1');
+    window.__game.advance(0.3);
+  });
+  expect((await page.evaluate(() => window.__game.panels())).find((x) => x.id === 'g1')!.powered).toBe(true);
+  await page.screenshot({ path: 'test-results/givre-g1.png' });
+  expect(await page.evaluate(() => window.__game.interact('g1', 101))).toBe('denied'); // aucune pierre choisie
+  expect(await page.evaluate(() => window.__game.interact('g1', 0))).toBe('ok'); // la pierre dorée
+  expect(await page.evaluate(() => window.__game.interact('g1', 101))).toBe('ok'); // vers l'est
+  await page.evaluate(() => window.__game.advance(1));
+  expect(await page.evaluate(() => window.__game.state('g1'))).toEqual([2, 0]);
+  expect(await page.evaluate(() => window.__game.interact('g1', 0))).toBe('ok');
+  expect(await page.evaluate(() => window.__game.interact('g1', 102))).toBe('ok'); // vers le bas
+  await page.evaluate(() => window.__game.advance(1));
+  expect((await page.evaluate(() => window.__game.panels())).find((x) => x.id === 'g1')!.solved).toBe(true);
+  // g2 (le courant arrive par le câble) : l'aide montre la glissade (une pierre fantôme)
+  await page.waitForFunction(() => window.__game.panels().find((x) => x.id === 'g2')!.powered, null, { timeout: 15_000 });
+  await page.evaluate(() => {
+    window.__game.view('g2');
+    window.__game.advance(0.5);
+  });
+  expect((await page.evaluate(() => window.__game.panels())).find((x) => x.id === 'g2')!.powered).toBe(true);
+  expect(await page.evaluate(() => window.__game.hint('g2'))).toBe(1); // d'abord la pierre d'appui
+  expect(await page.evaluate(() => window.__game.helpGhost('g2'))).toBe(true);
+  // le retour : la montgolfière ramène à la galerie du phare
+  await page.evaluate(() => {
+    window.__game.startFlight();
+    window.__game.advance(17);
+  });
+  const home = await page.evaluate(() => window.__game.player());
+  expect(Math.hypot(home.x, home.z + 112)).toBeLessThan(4.1);
+  expect(home.y).toBeGreaterThan(50);
+  expect((await page.evaluate(() => window.__game.balloon())).at).toBe('phare');
   expect(errors).toEqual([]);
 });

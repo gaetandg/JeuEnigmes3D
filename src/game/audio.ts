@@ -7,7 +7,7 @@ import type { MusicMode, MusicPlace } from './music.ts';
  * Le contexte audio ne démarre qu'après un geste du joueur (règle des navigateurs).
  */
 /** Zones de l'île : chacune a sa tonalité. */
-export type Zone = 'jardin' | 'atelier' | 'cloitre' | 'phare' | 'ciel' | 'racines' | 'bulle';
+export type Zone = 'jardin' | 'atelier' | 'cloitre' | 'phare' | 'ciel' | 'racines' | 'bulle' | 'givre';
 
 const ZONE_SCALES: Record<Zone, { root: number; steps: number[] }> = {
   jardin: { root: 261.63, steps: [0, 2, 4, 7, 9] }, // do, pentatonique majeure : lumineux
@@ -17,6 +17,7 @@ const ZONE_SCALES: Record<Zone, { root: number; steps: number[] }> = {
   ciel: { root: 392.0, steps: [0, 4, 7, 11, 14] }, // sol, accord majeur septième : suspendu
   racines: { root: 146.83, steps: [0, 1, 5, 7, 8] }, // ré grave, phrygien : souterrain
   bulle: { root: 329.63, steps: [0, 2, 4, 6, 8] }, // mi, gamme par tons : en suspension, sous l'eau
+  givre: { root: 329.63, steps: [0, 2, 4, 7, 11] }, // mi, majeur septième, très haut : cristallin
 };
 
 export class Audio {
@@ -473,6 +474,14 @@ export class Audio {
         this.footNoise('lowpass', 2200 + r * 500, 0.7, 0.06, 0.05);
         this.tone(130 + r * 30, ctx.currentTime, 0.07, 0.05, 'sine', this.under > 0.5);
         break;
+      case 'snow': // la neige crisse, sourde et serrée
+        this.footNoise('bandpass', 1300 + r * 400, 1.4, 0.07, 0.16);
+        this.footNoise('highpass', 4200 + r * 600, 0.8, 0.02, 0.1);
+        break;
+      case 'ice': // un pas qui glisse un peu, et la glace qui sonne, à peine
+        this.footNoise('highpass', 2800 + r * 600, 0.7, 0.03, 0.09);
+        this.tone(1900 + r * 500, ctx.currentTime, 0.12, 0.008, 'sine', false);
+        break;
       case 'water': // on patauge
         this.footNoise('bandpass', 850 + r * 400, 0.6, 0.08, 0.28);
         this.footNoise('highpass', 2600, 0.7, 0.025, 0.18);
@@ -630,6 +639,55 @@ export class Audio {
     const t = ctx.currentTime;
     this.tone(260, t, 0.08, 0.1, 'triangle', false);
     this.tone([784, 587.33, 440, 329.63][Math.max(0, Math.min(3, w - 1))]!, t + 0.02, 0.9, 0.05, 'sine');
+  }
+
+  /** Une pierre glisse sur la glace : un souffle qui file, `dur` secondes. */
+  slideIce(dur: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.master) return;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.stepNoise ??= this.noiseBuffer(0.6);
+    src.loop = true;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.setValueAtTime(900, t);
+    f.frequency.linearRampToValueAtTime(1500, t + dur);
+    f.Q.value = 1.2;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.08, t + 0.05);
+    g.gain.setValueAtTime(0.08, t + Math.max(0.06, dur - 0.08));
+    g.gain.linearRampToValueAtTime(0, t + dur + 0.05);
+    src.connect(f).connect(g).connect(this.master);
+    src.start(t);
+    src.stop(t + dur + 0.1);
+  }
+
+  /** Elle s'arrête : un choc mat de pierre contre la glace. */
+  stoneKnock(): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    this.tone(150, t, 0.1, 0.09, 'triangle', false);
+    this.footNoise('lowpass', 1200, 0.7, 0.05, 0.06);
+  }
+
+  /** La glace fêlée cède : un craquement sec et clair. */
+  iceCrack(): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    for (let i = 0; i < 3; i++) this.footNoise('highpass', 3000 + i * 900, 1.2, 0.06, 0.05 + i * 0.03);
+    this.tone(2600, ctx.currentTime, 0.08, 0.02, 'square', false);
+  }
+
+  /** À l'eau : un plouf. */
+  splash(): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    this.footNoise('lowpass', 700, 0.8, 0.14, 0.45);
+    this.footNoise('bandpass', 2200, 0.9, 0.05, 0.3);
+    this.tone(90, ctx.currentTime, 0.25, 0.08, 'sine', false);
   }
 
   /** Un cristal se plante dans la paroi : un petit choc sourd, et un tintement clair qui résonne. */
