@@ -56,8 +56,8 @@ export const ZONE9: FrostPuzzleDef[] = [
   {
     id: 'g5', moves: 7, note: 'Lames et appui.',
     grid: String.raw`
-      . G # . . .
-      . . * . . .
+      . G . . . .
+      # . * . . .
       . / . A . .
       # . . . . .
       . . . . . #
@@ -90,7 +90,7 @@ export const ZONE9: FrostPuzzleDef[] = [
     grid: String.raw`
       . . # . . x .
       . . . . / # .
-      . # . . . . .
+      . # # . . . .
       ~ . . . . . .
       . / . / . . .
       B A x . . . #

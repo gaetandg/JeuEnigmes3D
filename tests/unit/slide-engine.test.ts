@@ -40,6 +40,32 @@ describe('glissade : une pierre glisse jusqu\'à buter', () => {
     expect(r.state.pos[0]).toBe(2);
     expect(r.path).toEqual([4, 5, 6, 2]);
   });
+  it('une pierre ne se pose jamais sur une lame : sortie bouchée, elle s\'arrête juste avant', () => {
+    // au coin, le « \ » renverrait vers le bord : la lame fait mur
+    const p = P(String.raw`
+      \ . . *
+      . . . .
+      G . . .`);
+    const r = slide(p, startSlide(p), 0, 0)!;
+    expect(r.state.pos[0]).toBe(4);
+    expect(r.path).toEqual([8, 4]);
+    // deux lames à la suite, la seconde bouchée par un pilier : arrêt avant la première
+    const q = P(String.raw`
+      . # \ .
+      G . / .
+      . . . *`);
+    expect(slide(q, startSlide(q), 0, 1)!.state.pos[0]).toBe(5);
+    // contre une autre pierre derrière la lame : pareil, et la glace fêlée quittée reste intacte
+    const t = P(String.raw`
+      . . A .
+      G ~ / .
+      . . . *`);
+    const u = slide(t, startSlide(t), 0, 1)!;
+    expect(u.state.pos[0]).toBe(5);
+    expect(u.state.broken).toBe(0);
+    // juste devant la lame bouchée : le geste ne fait rien
+    expect(slide(p, r.state, 0, 0)).toBeNull();
+  });
   it('un trou d\'eau : tout revient au départ', () => {
     const p = P(String.raw`
       G . x .
