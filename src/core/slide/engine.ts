@@ -79,6 +79,8 @@ export function slide(p: SlidePuzzle, s: SlideState, stone: number, dir: SlideDi
   let d = dir;
   let broken = s.broken;
   const path = [at];
+  /** la glace brisée quand la pierre est sur path[i] */
+  const brokenAt = [broken];
   const seen = new Set<number>();
   for (;;) {
     const x = (at % p.width) + DX[d];
@@ -91,6 +93,7 @@ export function slide(p: SlidePuzzle, s: SlideState, stone: number, dir: SlideDi
     const ci = p.cracks.indexOf(at);
     if (ci >= 0) broken |= 1 << ci;
     path.push(next);
+    brokenAt.push(broken);
     const ni = p.cracks.indexOf(next);
     if (cell.kind === 'hole' || (ni >= 0 && broken & (1 << ni))) return { state: startSlide(p), path, fell: true };
     at = next;
@@ -99,10 +102,14 @@ export function slide(p: SlidePuzzle, s: SlideState, stone: number, dir: SlideDi
     if (seen.has(key)) return null;
     seen.add(key);
   }
-  if (path.length === 1) return null;
+  // une pierre ne se pose jamais sur une lame : si elle ne peut pas la franchir (le bord, un
+  // pilier, une autre pierre derrière), la lame l'arrête juste avant, comme un mur
+  let end = path.length - 1;
+  while (end > 0 && p.cells[path[end]!]!.kind === 'deflector') end--;
+  if (end === 0) return null;
   const pos = s.pos.slice();
-  pos[stone] = at;
-  return { state: { pos, broken }, path, fell: false };
+  pos[stone] = path[end]!;
+  return { state: { pos, broken: brokenAt[end]! }, path: path.slice(0, end + 1), fell: false };
 }
 
 /** À pied : peut-on se tenir derrière la pierre pour la pousser dans cette direction ? */

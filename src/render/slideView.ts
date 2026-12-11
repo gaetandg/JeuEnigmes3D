@@ -637,7 +637,8 @@ export class SlideView implements PuzzleView {
     return 'ok';
   }
 
-  /** État = [case de chaque pierre…, glaces brisées] ; un état abîmé repart du départ. */
+  /** État = [case de chaque pierre…, glaces brisées] ; un état abîmé repart du départ (une pierre
+   *  posée sur une lame, d'une ancienne sauvegarde, aussi). */
   applyState(st: number[], instant = true): void {
     void instant;
     this.anim = null;
@@ -650,7 +651,7 @@ export class SlideView implements PuzzleView {
     if (Array.isArray(st) && st.length === n + 1 && st.every((v) => Number.isInteger(v))) {
       const pos = st.slice(0, n);
       const broken = st[n]!;
-      const ok = new Set(pos).size === n && pos.every((i) => i >= 0 && i < p.cells.length && ['ice', 'target', 'deflector', 'crack'].includes(p.cells[i]!.kind)) && broken >= 0 && broken < 1 << p.cracks.length;
+      const ok = new Set(pos).size === n && pos.every((i) => i >= 0 && i < p.cells.length && ['ice', 'target', 'crack'].includes(p.cells[i]!.kind)) && broken >= 0 && broken < 1 << p.cracks.length;
       if (ok) s = { pos, broken };
     }
     this.s = s;
