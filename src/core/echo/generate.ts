@@ -11,10 +11,10 @@ import { allMoves, isSolved as vasesSolved, parseVases, pour, solveVases } from 
 import type { VasePuzzle, VasePuzzleDef, VaseState } from '../vases/index.ts';
 import { parseTilt, solveTilt } from '../tilt/index.ts';
 import type { TiltPuzzleDef } from '../tilt/index.ts';
-import { applyFold, checkFold, initialFoldState, legalFolds, solveFold } from '../fold/index.ts';
+import { applyFold, checkFold, initialFoldState, legalFolds, litCells, solveFold } from '../fold/index.ts';
 import type { FoldCellDef, FoldPuzzle, FoldPuzzleDef, Mark, MarkColor } from '../fold/index.ts';
-import { analyze, initialState, parsePuzzle, simulate, stateToGrid } from '../light/index.ts';
-import type { LightPuzzleDef } from '../light/index.ts';
+import { analyze, blockedCells, initialState, movesBetween, parsePuzzle, simulate, solve, stateToGrid } from '../light/index.ts';
+import type { LightPuzzle, LightPuzzleDef } from '../light/index.ts';
 import { SHAPES, checkShadow, parseShadow, shadowSearch, solveShadow, startState } from '../shadow/index.ts';
 import type { ShadowObjectDef, ShadowPuzzleDef, Wall } from '../shadow/index.ts';
 import { generateMobile } from '../mobile/index.ts';
@@ -556,9 +556,195 @@ export function generateStars(rnd: Rng, tier: Tier): AtlasPuzzleDef | null {
   return generateAtlas(rnd, ATLAS_TIERS[tier]!, 'echo-atlas')?.def ?? null;
 }
 
+// ── Phare : lumière + objets en cubes ─────────────────────────────────────
+
+const PHARE_TIERS = [
+  { w: 5, h: 5, objects: 1, sources: 2, cranks: false, extras: [0, 1], moves: [2, 2], minCrystals: 2, maxCrystals: 4 },
+  { w: 8, h: 5, objects: 2, sources: 3, cranks: false, extras: [1, 2], moves: [3, 4], minCrystals: 3, maxCrystals: 6 },
+  { w: 8, h: 6, objects: 3, sources: 4, cranks: true, extras: [1, 3], moves: [4, 6], minCrystals: 3, maxCrystals: 7 },
+] as const;
+
+/**
+ * Comme au pied du phare : des objets en cubes sur la grille de lumière, dont l'empreinte au sol
+ * arrête les rayons. Des sources sur les bords, qui traversent les boîtes des objets ; on choisit
+ * une orientation des objets qui éclaire bien le pourtour, puis l'on pose des cristaux (allumés ou
+ * noirs) sur le pourtour jusqu'à ce qu'elle soit la SEULE qui convienne (à empreinte près). Chaque
+ * objet compte, et le départ est loin de la solution. En grande taille, des manivelles en chaîne.
+ */
+export function generatePhare(rnd: Rng, tier: Tier): LightPuzzleDef | null {
+  const T = PHARE_TIERS[tier];
+  const { w: W, h: H } = T;
+  const N = T.objects;
+  const cranks = T.cranks ? (N === 2 ? [[0, 1], [1]] : [[0, 1], [1, 2], [2]]) : undefined;
+  const g: string[][] = Array.from({ length: H }, () => Array<string>(W).fill('.'));
+  // les boîtes 3×3 des objets, sans chevauchement, hors de la colonne de gauche
+  const boxes: [number, number][] = [];
+  for (let t = 0; boxes.length < N && t < 200; t++) {
+    const ax = 1 + Math.floor(rnd() * (W - 4));
+    const ay = Math.floor(rnd() * (H - 2));
+    if (boxes.some(([bx, by]) => Math.abs(bx - ax) < 3 && Math.abs(by - ay) < 3)) continue;
+    boxes.push([ax, ay]);
+  }
+  if (boxes.length < N) return null;
+  boxes.sort((a, b) => a[0] - b[0] || a[1] - b[1]); // de gauche à droite (comme les manivelles)
+  const inBox = (x: number, y: number) => boxes.some(([bx, by]) => x >= bx && x < bx + 3 && y >= by && y < by + 3);
+  // les sources, à gauche (vers l'est) ou en haut (vers le sud), chacune en face d'une boîte
+  const palette = pick(rnd, tier === 0 ? [['R', 'B'], ['Y', 'B'], ['W', 'R']] : [['R', 'G', 'B', 'W'], ['W', 'R', 'B', 'G'], ['R', 'G', 'B', 'Y'], ['Y', 'C', 'R', 'B']]);
+  for (const c of palette.slice(0, T.sources)) {
+    for (let t = 0; t < 50; t++) {
+      const [bx, by] = pick(rnd, boxes);
+      const left = rnd() < 0.6 || by === 0;
+      const x = left ? 0 : bx + Math.floor(rnd() * 3);
+      const y = left ? by + Math.floor(rnd() * 3) : 0;
+      if (g[y]![x] !== '.' || inBox(x, y)) continue;
+      g[y]![x] = (left ? '>' : 'v') + c;
+      break;
+    }
+  }
+  // quelques miroirs fixes ou lames, hors des boîtes et du pourtour
+  const extras = ri(rnd, T.extras[0], T.extras[1]);
+  for (let e = 0; e < extras; e++) {
+    const x = 1 + Math.floor(rnd() * (W - 2));
+    const y = 1 + Math.floor(rnd() * (H - 2));
+    if (g[y]![x] !== '.' || inBox(x, y)) continue;
+    g[y]![x] = pick(rnd, ['/', '\\', 's/', 's\\']);
+  }
+  const shapes = Object.keys(SHAPES).filter((s) => s !== 'marche'); // la marche couvre tout le sol
+  const objects = boxes.map(([ax, ay]) => ({ shape: pick(rnd, shapes), at: [ax, ay] as [number, number], axis: (rnd() < 0.6 ? 'y' : 'x') as 'x' | 'y', start: 0 }));
+  const text = () => g.map((r) => r.map((c) => c.padEnd(2)).join(' ')).join('\n');
+  const all: number[][] = [];
+  for (let a = 0; a < 4 ** N; a++) all.push(Array.from({ length: N }, (_, j) => (a >> (2 * (N - 1 - j))) & 3));
+  const isBorder = (x: number, y: number) => x === 0 || y === 0 || x === W - 1 || y === H - 1;
+  let p: LightPuzzle;
+  try {
+    p = parsePuzzle({ id: 'echo-phare', grid: text(), objects, cranks });
+  } catch {
+    return null;
+  }
+  // la solution : l'orientation qui éclaire le plus le pourtour (de belles cibles)
+  let sol = all[0]!;
+  let bestLit = -1;
+  for (const st of all) {
+    const rr = simulate(p, st);
+    let lit = rnd() * 0.9; // départage au hasard
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (isBorder(x, y) && rr.received[y * W + x] && !inBox(x, y)) lit++;
+    if (lit > bestLit) {
+      bestLit = lit;
+      sol = st;
+    }
+  }
+  // les cristaux sur le pourtour, chacun écartant le plus d'orientations encore possibles
+  const border: [number, number][] = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (isBorder(x, y) && g[y]![x] === '.' && !inBox(x, y)) border.push([x, y]);
+  const solFoot = blockedCells(p, sol).join('');
+  const letter: Record<number, string> = { 1: 'R', 2: 'G', 3: 'Y', 4: 'B', 5: 'M', 6: 'C', 7: 'W' };
+  for (let step = 0; step < 8; step++) {
+    p = parsePuzzle({ id: 'echo-phare', grid: text(), objects, cranks });
+    const res = all.map((s) => simulate(p, s));
+    const solR = res[all.indexOf(sol)]!;
+    const compatible = all.filter((s, i) => blockedCells(p, s).join('') !== solFoot && res[i]!.crystals.every((c) => c.received === solR.crystals.find((d) => d.index === c.index)!.received));
+    if (step > 0 && compatible.length === 0) break;
+    let best: [number, number] | null = null;
+    let bestKill = 0;
+    for (const [x, y] of border) {
+      if (g[y]![x] !== '.') continue;
+      const i = y * W + x;
+      const want = solR.received[i]!;
+      const kill = compatible.filter((s) => res[all.indexOf(s)]!.received[i] !== want).length + (want ? 0.5 : 0);
+      if (kill > bestKill) {
+        bestKill = kill;
+        best = [x, y];
+      }
+    }
+    if (!best || bestKill < 1) break;
+    const want = solR.received[best[1] * W + best[0]]!;
+    g[best[1]]![best[0]] = want ? 'o' + letter[want]! : 'x';
+  }
+  const def: LightPuzzleDef = { id: 'echo-phare', grid: text(), objects, cranks };
+  p = parsePuzzle(def);
+  if (!p.cells.some((c) => c.kind === 'target')) return null;
+  const crystals = p.cells.filter((c) => c.kind === 'target' || c.kind === 'dark').length;
+  if (crystals < T.minCrystals || crystals > T.maxCrystals) return null;
+  const r = solve(p, { keep: 16 });
+  if (r.count < 1 || r.distinct !== 1) return null;
+  // chaque objet compte : le tourner seul défait chaque solution
+  for (const s2 of r.solutions) {
+    for (let j = 0; j < N; j++) {
+      if (![1, 2, 3].some((d) => !simulate(p, s2.map((v, i) => (i === j ? (v + d) % 4 : v))).solved)) return null;
+    }
+  }
+  // le départ : le plus loin possible de toutes les solutions (en gestes), dans la fourchette
+  let start: number[] | null = null;
+  let bestLen = -1;
+  for (const s of all) {
+    if (simulate(p, s).solved) continue;
+    const len = Math.min(...r.solutions.map((x) => movesBetween(p, s, x)));
+    if (len !== Infinity && len > bestLen && len <= T.moves[1]) {
+      bestLen = len;
+      start = s;
+    }
+  }
+  if (!start || bestLen < T.moves[0]) return null;
+  objects.forEach((o, j) => (o.start = start![j]!));
+  return def;
+}
+
+// ── Pochoir : pliage + table lumineuse ────────────────────────────────────
+
+const STENCIL_TIERS = [
+  { w: 4, h: 2, folds: 1, holes: 2, stacked: 0, wins: 1 },
+  { w: 4, h: 3, folds: 2, holes: 3, stacked: 0, wins: 1 },
+  // en trois plis, des ordres différents laissent la même feuille (comme au phare, f4) : trois
+  // états gagnants au plus, qui éclairent tous le même motif
+  { w: 4, h: 4, folds: 3, holes: 3, stacked: 1, wins: 3 },
+] as const;
+
+/**
+ * Comme au phare : une feuille trouée sur une table lumineuse. On plie au hasard, le motif éclairé
+ * devient le modèle ; on garde les feuilles où ce pliage est le seul qui marche (à l'ordre des plis
+ * près), en autant de plis
+ * (en grande taille, une case ne s'allume qu'à travers des trous superposés).
+ */
+export function generateStencil(rnd: Rng, tier: Tier): FoldPuzzleDef | null {
+  const T = STENCIL_TIERS[tier];
+  const holes = new Set<number>();
+  while (holes.size < T.holes) holes.add(Math.floor(rnd() * T.w * T.h));
+  const NONE: Mark = { kind: 'none' };
+  const cells: FoldCellDef[] = Array.from({ length: T.w * T.h }, (_, i) => ({ x: i % T.w, y: Math.floor(i / T.w), front: NONE, back: NONE, hole: holes.has(i) }));
+  const base: FoldPuzzle = { id: 'echo-pochoir', width: T.w, height: T.h, cells, maxFolds: T.folds };
+  let s = initialFoldState(base);
+  for (let k = 0; k < T.folds; k++) {
+    const legal = legalFolds(s, T.folds);
+    if (!legal.length) return null;
+    s = applyFold(s, pick(rnd, legal));
+  }
+  const light = litCells(base, s);
+  if (!light.size) return null;
+  // des cases éclairées à travers des trous superposés (au moins deux épaisseurs)
+  const stack = new Map<string, { n: number; holes: number }>();
+  s.poses.forEach((q, i) => {
+    const k = `${q.x},${q.y}`;
+    const e = stack.get(k) ?? { n: 0, holes: 0 };
+    e.n++;
+    if (cells[i]!.hole) e.holes++;
+    stack.set(k, e);
+  });
+  if ([...stack.values()].filter((e) => e.n >= 2 && e.holes === e.n).length < T.stacked) return null;
+  const p: FoldPuzzle = { ...base, light };
+  if (checkFold(p, initialFoldState(p)).solved) return null;
+  const r = solveFold(p);
+  if (r.minFolds !== T.folds || r.solvedStates > T.wins) return null;
+  const rows = (f: (x: number, y: number) => string) => Array.from({ length: T.h }, (_, y) => Array.from({ length: T.w }, (_, x) => f(x, y)).join(' ')).join('\n');
+  return {
+    id: 'echo-pochoir', note: '', folds: T.folds,
+    grid: rows((x, y) => (holes.has(y * T.w + x) ? 'O' : '.')),
+    light: rows((x, y) => (light.has(`${x},${y}`) ? 'o' : '.')),
+  };
+}
+
 // ── l'appel commun ────────────────────────────────────────────────────────
 
-export type EchoKind = 'lumiere' | 'pliage' | 'ombres' | 'inclinaison' | 'racines' | 'vases' | 'mobiles' | 'glisse' | 'atlas';
+export type EchoKind = 'lumiere' | 'pliage' | 'ombres' | 'inclinaison' | 'racines' | 'vases' | 'mobiles' | 'glisse' | 'atlas' | 'phare' | 'pochoir';
 
 export type EchoDef =
   | { kind: 'racines'; def: RootPuzzleDef }
@@ -569,7 +755,9 @@ export type EchoDef =
   | { kind: 'ombres'; def: ShadowPuzzleDef }
   | { kind: 'mobiles'; def: MobilePuzzleDef }
   | { kind: 'glisse'; def: SlidePuzzleDef }
-  | { kind: 'atlas'; def: AtlasPuzzleDef };
+  | { kind: 'atlas'; def: AtlasPuzzleDef }
+  | { kind: 'phare'; def: LightPuzzleDef }
+  | { kind: 'pochoir'; def: FoldPuzzleDef };
 
 const GENERATORS = {
   racines: generateRoots,
@@ -581,6 +769,8 @@ const GENERATORS = {
   mobiles: generateMobiles,
   glisse: generateSlide,
   atlas: generateStars,
+  phare: generatePhare,
+  pochoir: generateStencil,
 } as const;
 
 /**

@@ -62,7 +62,8 @@ encore plus. Tout résoudre, les neuf éclats compris, fait apparaître quelque 
 l'eau, sur la plage du départ.
 
 Et pour ne jamais manquer d'énigmes : un **rocher creux**, quelque part sur la côte ouest, mène à
-la **Grotte des Échos**. Chaque langage maîtrisé y allume une alcôve où se forment, sans fin, des
+la **Grotte des Échos**. Chaque langage maîtrisé (les deux jeux du Phare compris : la lumière et ses objets,
+le pochoir) y allume une alcôve où se forment, sans fin, des
 énigmes tirées au hasard (trois boutons au pied de chacune : petite, moyenne ou grande ; un clic en
 fait former une autre) ; chaque énigme résolue fait pousser un cristal aux parois.
 

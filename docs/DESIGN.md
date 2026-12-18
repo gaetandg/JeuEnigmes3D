@@ -350,12 +350,16 @@ lointaine reste à l'horizon. (Mode test : « Le 100 % », et la cinématique «
 Idée de joueur : « refaire de nouveaux puzzles du même type, générés aléatoirement ». Sur la côte
 ouest de l'île du départ, un amas de rochers cache une ouverture sombre tournée vers la mer ; de
 petites lueurs en sortent lentement. On y entre (fondu), et l'on arrive dans une salle ronde sous
-la mer : un bassin au centre, sept alcôves en cercle, une par langage.
+la mer : un bassin au centre, onze alcôves en cercle, une par langage.
 
 - **Une alcôve s'allume quand on a maîtrisé son langage** (sa grande énigme résolue : Tours-Miroirs,
-  Grand Pli, Cadran, Grand Plateau, Racine-mère, Grande Écluse, Grand Mobile) ; son emblème flotte
-  au-dessus (octaèdre de lumière, billet plié, cube d'ombre, bille, cristal de racine, tube, petit
-  mobile). Sept alcôves sur huit places : celle du sud reste libre (l'arrivée).
+  Grand Pli, Cadran, Grand Plateau, Racine-mère, Grande Écluse, Grand Mobile, Grand Lac, Grand
+  Atlas) ; son emblème flotte au-dessus (octaèdre de lumière, billet plié, cube d'ombre, bille,
+  cristal de racine, tube, petit mobile, palet, étoile). Les deux jeux du Phare ont chacun la leur :
+  **la lumière et ses objets en cubes** (allumée par la finale f6 ; un petit phare : 1 objet en
+  petit, 2 en moyen, 3 menés par des manivelles en chaîne en grand) et **le pochoir** sur sa table
+  lumineuse (allumé par f4 ; une feuille percée : 1, 2 puis 3 plis, des trous superposés en grand).
+  Onze alcôves sur douze places : celle du sud reste libre (l'arrivée).
 - **Une énigme tirée au hasard** s'y forme (`src/core/echo/generate.ts`, dans un Worker) : construite
   à rebours, validée par le solveur du langage (solution unique, nombre de gestes voulu).
 - **Trois boutons au pied de chaque énigme** (petit, moyen, grand ; 1, 2, 3 points), sur un

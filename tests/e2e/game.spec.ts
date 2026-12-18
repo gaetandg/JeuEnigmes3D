@@ -1123,7 +1123,7 @@ test('la Grotte des Échos : le Grand Lac résolu, l’alcôve de la glisse s’
   await page.evaluate(() => window.__game.cheat('upto', 'grand-lac'));
   await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
   await page.waitForFunction(() => window.__game.echo().modules.find((m) => m.kind === 'glisse')!.id === 'echo-glisse', null, { timeout: 20_000 });
-  expect((await page.evaluate(() => window.__game.echo())).modules).toHaveLength(9);
+  expect((await page.evaluate(() => window.__game.echo())).modules).toHaveLength(11);
   await page.evaluate(() => {
     window.__game.view('echo-glisse');
     window.__game.advance(0.3);
@@ -1241,6 +1241,38 @@ test('le Grand Atlas : on touche une pierre, puis l’on marche de pierre en pie
   expect((await page.evaluate(() => window.__game.atlas())).path).toEqual(path);
   expect((await page.evaluate(() => window.__game.panels())).find((x) => x.id === 'grand-atlas')!.solved).toBe(true);
   await page.screenshot({ path: 'test-results/grand-atlas-trace.png' });
+  expect(errors).toEqual([]);
+});
+
+test('la Grotte des Échos : les deux jeux du Phare, la lumière et ses objets (f6), le pochoir (f4)', async ({ page }) => {
+  test.setTimeout(180_000);
+  await boot(page);
+  const mod = async (kind: string) => (await page.evaluate(() => window.__game.echo())).modules.find((m) => m.kind === kind)!;
+  // le pochoir en trois plis résolu : son alcôve s'allume, pas encore celle des objets
+  await page.evaluate(() => window.__game.cheat('upto', 'f4'));
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
+  await page.waitForFunction(() => window.__game.echo().modules.find((m) => m.kind === 'pochoir')!.id === 'echo-pochoir', null, { timeout: 20_000 });
+  expect((await mod('phare')).id).toBeNull();
+  // puis la finale du phare : l'alcôve des objets en cubes
+  await page.evaluate(() => window.__game.cheat('upto', 'f6'));
+  await page.waitForFunction(() => window.__game.echo().modules.find((m) => m.kind === 'phare')!.id === 'echo-phare', null, { timeout: 20_000 });
+  for (const kind of ['phare', 'pochoir']) {
+    const id = `echo-${kind}`;
+    await page.evaluate((v) => {
+      window.__game.view(v);
+      window.__game.advance(0.3);
+    }, id);
+    await page.screenshot({ path: `test-results/echos-${kind}.png` });
+    expect(await page.evaluate((v) => window.__game.hint(v), id)).not.toBeNull();
+    await page.evaluate((v) => window.__game.solve(v), id);
+    await page.evaluate(() => window.__game.advance(0.5));
+    expect(await mod(kind)).toMatchObject({ solved: true, count: 1 });
+    await page.evaluate(() => window.__game.advance(3));
+    await page.waitForFunction((k) => {
+      const m = window.__game.echo().modules.find((x) => x.kind === k)!;
+      return m.id !== null && !m.solved;
+    }, kind, { timeout: 20_000 });
+  }
   expect(errors).toEqual([]);
 });
 

@@ -357,12 +357,14 @@ export const ECHO_OUTSIDE = { x: -104.5, z: -10, yaw: Math.PI / 2 };
 export const ECHO_ARRIVAL = { x: ECHO.x, z: ECHO.z + 9, yaw: 0 };
 /** la pierre du retour, à côté de l'arrivée */
 export const ECHO_EXIT = { x: ECHO.x + 3.2, z: ECHO.z + 10.2 };
-export type EchoLang = 'lumiere' | 'pliage' | 'ombres' | 'inclinaison' | 'racines' | 'vases' | 'mobiles' | 'glisse' | 'atlas';
+export type EchoLang = 'lumiere' | 'pliage' | 'ombres' | 'inclinaison' | 'racines' | 'vases' | 'mobiles' | 'glisse' | 'atlas' | 'phare' | 'pochoir';
 /**
  * Les alcôves en cercle, une par langage (la place du sud reste libre : c'est l'arrivée), et ce
  * qui les allume. Un lieu nouveau, un langage nouveau : une alcôve de plus, le cercle se resserre.
+ * Les deux jeux du Phare ont chacun la leur : la lumière et ses objets en cubes (allumée par la
+ * finale, f6), le pochoir sur sa table lumineuse (allumé par le pochoir en trois plis, f4).
  */
-const ECHO_LANGS = [['lumiere', 'tours'], ['pliage', 'grand-pli'], ['ombres', 'cadran'], ['inclinaison', 'grand-plateau'], ['racines', 'racine-mere'], ['vases', 'grande-ecluse'], ['mobiles', 'grand-mobile'], ['glisse', 'grand-lac'], ['atlas', 'grand-atlas']] as const;
+const ECHO_LANGS = [['lumiere', 'tours'], ['pliage', 'grand-pli'], ['ombres', 'cadran'], ['inclinaison', 'grand-plateau'], ['racines', 'racine-mere'], ['vases', 'grande-ecluse'], ['mobiles', 'grand-mobile'], ['glisse', 'grand-lac'], ['atlas', 'grand-atlas'], ['phare', 'f6'], ['pochoir', 'f4']] as const;
 export const ECHO_MODULES: { kind: EchoLang; x: number; z: number; yaw: number; a: number; unlock: string }[] = ECHO_LANGS.map(([kind, unlock], i) => {
   // n alcôves sur n + 1 places : celle du sud reste libre (l'arrivée)
   const a = Math.PI / 2 + ((i + 1) * Math.PI * 2) / (ECHO_LANGS.length + 1);

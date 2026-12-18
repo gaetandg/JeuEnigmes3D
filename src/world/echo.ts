@@ -18,6 +18,8 @@ export const ECHO_COLORS: Record<EchoLang, string> = {
   mobiles: '#f0a8d8',
   glisse: '#bff3ff',
   atlas: '#a9b8ff',
+  phare: '#ffb15a',
+  pochoir: '#fff1b8',
 };
 
 const CRYSTALS = 360;
@@ -103,6 +105,16 @@ function emblemGeometry(kind: EchoLang): THREE.BufferGeometry {
       sh.closePath();
       return new THREE.ExtrudeGeometry(sh, { depth: 0.08, bevelEnabled: false }).translate(0, 0, -0.04);
     }
+    case 'phare': {
+      // un petit phare : la tour qui s'affine, sa lanterne, son chapeau
+      const tower = new THREE.CylinderGeometry(0.09, 0.15, 0.42, 10).translate(0, -0.09, 0);
+      const lamp = new THREE.CylinderGeometry(0.11, 0.11, 0.1, 10).translate(0, 0.17, 0);
+      const cap = new THREE.ConeGeometry(0.13, 0.13, 10).translate(0, 0.285, 0);
+      return mergeGeometries([tower.toNonIndexed(), lamp.toNonIndexed(), cap.toNonIndexed()])!;
+    }
+    case 'pochoir':
+      // une feuille carrée percée d'un carré, debout comme un pochoir devant la lumière
+      return new THREE.RingGeometry(0.12, 0.34, 4, 1).rotateZ(Math.PI / 4);
     case 'glisse': {
       // un palet sur sa glace, penché, et sa trace
       const puck = new THREE.CylinderGeometry(0.22, 0.24, 0.12, 18).rotateX(0.5);
