@@ -8,7 +8,7 @@ import { parseTilt, solveTilt } from '../../src/core/tilt/index.ts';
 import { checkRoots, parseRoots, solveRoots } from '../../src/core/roots/index.ts';
 import { isSolved as vasesSolved, parseVases, solveVases } from '../../src/core/vases/index.ts';
 import { isSolved as mobileSolved, parseMobile, solveMobile } from '../../src/core/mobile/index.ts';
-import { isSolved as slideSolved, parseSlide, solveSlide, startSlide } from '../../src/core/slide/index.ts';
+import { deadBlades, isSolved as slideSolved, parseSlide, solveSlide, startSlide } from '../../src/core/slide/index.ts';
 import { isComplete, parseAtlas, solveAtlas, startAtlas } from '../../src/core/atlas/index.ts';
 
 const KINDS: EchoKind[] = ['lumiere', 'pliage', 'ombres', 'inclinaison', 'racines', 'vases', 'mobiles', 'glisse', 'atlas'];
@@ -67,6 +67,7 @@ function validate(e: EchoDef): { moves: number } {
     case 'glisse': {
       const p = parseSlide(e.def);
       expect(slideSolved(p, startSlide(p))).toBe(false);
+      expect(deadBlades(p)).toEqual([]);
       const r = solveSlide(p);
       expect(r.minMoves).not.toBeNull();
       return { moves: r.minMoves! };

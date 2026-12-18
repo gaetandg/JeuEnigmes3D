@@ -75,14 +75,14 @@ export const ZONE9: FrostPuzzleDef[] = [
     `,
   },
   {
-    id: 'g7', moves: 9, note: 'Tout ensemble.',
+    id: 'g7', moves: 10, note: 'Tout ensemble.',
     grid: String.raw`
-      \ . x . * .
-      . . . . . .
-      . ~ . . . #
+      G . . x A .
+      . \ . ~ . .
+      . . . \ . #
       . . . . ~ .
-      . # . . # .
-      G . A . x \
+      . # . . x .
+      . . # * . .
     `,
   },
   {

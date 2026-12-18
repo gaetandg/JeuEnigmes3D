@@ -70,6 +70,33 @@ export function deflect(d: '/' | '\\', dir: SlideDir): SlideDir {
 }
 
 /**
+ * Une lame dans un coin, tournée vers l'extérieur, ne renvoie jamais rien sur le plateau : elle
+ * n'est qu'un mur déguisé (et paraît posée à l'envers). Dans un coin, seule la lame tournée vers
+ * l'intérieur rebondit : « / » en haut à gauche et en bas à droite, « \ » dans les deux autres.
+ */
+export function cornerBlade(width: number, height: number, i: number): '/' | '\\' | null {
+  const x = i % width;
+  const y = Math.floor(i / width);
+  const left = x === 0;
+  const right = x === width - 1;
+  const top = y === 0;
+  const bottom = y === height - 1;
+  if ((left || right) && (top || bottom)) return (left && top) || (right && bottom) ? '/' : '\\';
+  return null;
+}
+
+/** les lames qui ne peuvent renvoyer aucune pierre (un coin, tournées vers l'extérieur) */
+export function deadBlades(p: SlidePuzzle): number[] {
+  const dead: number[] = [];
+  p.cells.forEach((c, i) => {
+    if (c.kind !== 'deflector') return;
+    const want = cornerBlade(p.width, p.height, i);
+    if (want && c.d !== want) dead.push(i);
+  });
+  return dead;
+}
+
+/**
  * Lance une pierre. null : elle ne bouge pas (bloquée d'emblée) ou tournerait sans fin entre des
  * déflecteurs.
  */
