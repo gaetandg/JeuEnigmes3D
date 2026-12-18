@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { generateEcho } from '../../src/core/echo/generate.ts';
 import type { EchoDef, EchoKind, Tier } from '../../src/core/echo/generate.ts';
 import { initialState, parsePuzzle, simulate, solve } from '../../src/core/light/index.ts';
+import type { LightState } from '../../src/core/light/index.ts';
 import { checkFold, initialFoldState, parseFold, solveFold } from '../../src/core/fold/index.ts';
 import { checkShadow, parseShadow, shadowSearch, solveShadow, startState } from '../../src/core/shadow/index.ts';
 import { parseTilt, solveTilt } from '../../src/core/tilt/index.ts';
@@ -11,7 +12,7 @@ import { isSolved as mobileSolved, parseMobile, solveMobile } from '../../src/co
 import { isSolved as slideSolved, parseSlide, solveSlide, startSlide } from '../../src/core/slide/index.ts';
 import { isComplete, parseAtlas, solveAtlas, startAtlas } from '../../src/core/atlas/index.ts';
 
-const KINDS: EchoKind[] = ['lumiere', 'pliage', 'ombres', 'inclinaison', 'racines', 'vases', 'mobiles', 'glisse', 'atlas'];
+const KINDS: EchoKind[] = ['lumiere', 'pliage', 'ombres', 'inclinaison', 'racines', 'vases', 'mobiles', 'glisse', 'atlas', 'phare', 'pochoir'];
 const TIERS: Tier[] = [0, 1, 2];
 
 /** Chaque énigme générée : pas résolue au départ, une solution (unique), atteignable. */
@@ -79,6 +80,33 @@ function validate(e: EchoDef): { moves: number } {
       // la longueur du tracé : un fil par pas (les doubles comptent deux fois)
       return { moves: r.path!.length - 1 };
     }
+    case 'phare': {
+      // des objets en cubes sur la grille de lumière : une seule empreinte au sol qui convient,
+      // et chaque objet compte
+      const p = parsePuzzle(e.def);
+      expect(p.objects.length).toBeGreaterThan(0);
+      const init = initialState(p);
+      expect(simulate(p, init).solved).toBe(false);
+      const r = solve(p, { keep: 16, initial: init });
+      expect(r.distinct).toBe(1);
+      for (const s of r.solutions) {
+        p.objects.forEach((_, j) => {
+          const turned = (d: number): LightState => s.map((v, i) => (i === p.interactive.length + j ? (v + d) % 4 : v));
+          expect([1, 2, 3].some((d) => !simulate(p, turned(d)).solved), `objet ${j} inutile`).toBe(true);
+        });
+      }
+      return { moves: r.minClicks };
+    }
+    case 'pochoir': {
+      // une feuille trouée sur la table lumineuse : un seul motif de plis (à l'ordre près)
+      const p = parseFold(e.def);
+      expect(p.light?.size).toBeGreaterThan(0);
+      expect(checkFold(p, initialFoldState(p)).solved).toBe(false);
+      const r = solveFold(p);
+      expect(r.minFolds).toBe(e.def.folds);
+      expect(r.solvedStates).toBeLessThanOrEqual(3);
+      return { moves: r.minFolds! };
+    }
   }
 }
 
@@ -104,7 +132,7 @@ describe('Grotte des Échos : énigmes tirées au hasard', () => {
   }
 
   it('plus grande, plus longue : la difficulté monte avec la taille', () => {
-    for (const kind of ['vases', 'inclinaison', 'ombres', 'glisse', 'atlas'] as EchoKind[]) {
+    for (const kind of ['vases', 'inclinaison', 'ombres', 'glisse', 'atlas', 'phare', 'pochoir'] as EchoKind[]) {
       const avg = (tier: Tier) => {
         let sum = 0;
         for (let seed = 1; seed <= 6; seed++) sum += validate(generateEcho(kind, tier, seed * 37)!).moves;

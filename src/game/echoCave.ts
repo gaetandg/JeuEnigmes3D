@@ -61,7 +61,7 @@ export const isEchoId = (id: string): boolean => id.startsWith('echo-');
 const NEXT_AFTER = 2.4;
 
 /**
- * La Grotte des Échos : six alcôves, une par langage, chacune avec une énigme tirée au hasard.
+ * La Grotte des Échos : une alcôve par langage, chacune avec une énigme tirée au hasard.
  * Une alcôve s'allume quand on a maîtrisé son langage (sa grande énigme est résolue). Résoudre
  * fait pousser un cristal aux parois, puis une nouvelle énigme se forme. Trois boutons au pied
  * de chaque énigme choisissent la taille (petite, moyenne, grande) : un clic, une nouvelle énigme.
@@ -191,6 +191,10 @@ export class EchoCave {
           return new SlideView(parseSlide(e.def), { ...at, cell: 0.28 });
         case 'atlas':
           return new AtlasView(parseAtlas(e.def), { ...at, cell: 0.28 });
+        case 'phare':
+          return new LightPanel(parsePuzzle(e.def), { id: e.def.id, ...at, requires: [] });
+        case 'pochoir':
+          return new FoldView(parseFold(e.def), { ...at, cell: 0.34, kind: 'desk' });
       }
     } catch {
       return null;

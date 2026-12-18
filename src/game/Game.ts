@@ -3247,7 +3247,7 @@ export class Game {
     // une alcôve de la Grotte des Échos : devant son module, à la bonne distance
     const echoSpot = ECHO_MODULES.find((m) => `echo-${m.kind}` === id);
     if (echoSpot) {
-      const [d, pitch] = ({ lumiere: [1.6, -0.55], pliage: [1.5, -0.6], ombres: [2.3, -0.25], inclinaison: [1.5, -0.6], racines: [1.5, -0.6], vases: [2.6, -0.05], mobiles: [1.7, 0.05], glisse: [1.45, -0.62], atlas: [1.5, -0.2] } as const)[echoSpot.kind];
+      const [d, pitch] = ({ lumiere: [1.6, -0.55], pliage: [1.5, -0.6], ombres: [2.3, -0.25], inclinaison: [1.5, -0.6], racines: [1.5, -0.6], vases: [2.6, -0.05], mobiles: [1.7, 0.05], glisse: [1.45, -0.62], atlas: [1.5, -0.2], phare: [2.0, -0.5], pochoir: [1.5, -0.6] } as const)[echoSpot.kind];
       const st = standPoint(echoSpot, d);
       this.player.place(st.x, st.z, echoSpot.yaw, pitch);
       return;
