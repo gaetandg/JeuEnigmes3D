@@ -7,7 +7,7 @@
  *   W=6 H=6 STONES=1 PILLARS=4 HOLES=1 DEFLECT=1 CRACKS=0 MIN=3 MAX=5 NEED=deflect TRIES=20000 node scripts/slide-gen.ts
  *   NEED : stone (une autre pierre doit bouger), deflect, crack, hole (un geste tentant y tombe)
  */
-import { isSolved, parseSlide, slide, solveSlide, startSlide } from '../src/core/slide/index.ts';
+import { cornerBlade, isSolved, parseSlide, slide, solveSlide, startSlide } from '../src/core/slide/index.ts';
 import type { SlideDir, SlidePuzzle, SlideState } from '../src/core/slide/index.ts';
 
 const W = Number(process.env.W ?? 6);
@@ -40,7 +40,12 @@ function randomGrid(): string {
   for (let i = 0; i < STONES; i++) g[free()] = 'ABCD'[i]!;
   for (let i = 0; i < PILLARS; i++) g[free()] = '#';
   for (let i = 0; i < HOLES; i++) g[free()] = 'x';
-  for (let i = 0; i < DEFLECT; i++) g[free()] = rnd() < 0.5 ? '/' : '\\';
+  for (let i = 0; i < DEFLECT; i++) {
+    const at = free();
+    const d = rnd() < 0.5 ? '/' : '\\';
+    // dans un coin, la lame est tournée vers l'intérieur (sinon elle ne renvoie rien)
+    g[at] = cornerBlade(W, H, at) ?? d;
+  }
   for (let i = 0; i < CRACKS; i++) g[free()] = '~';
   const rows: string[] = [];
   for (let y = 0; y < H; y++) rows.push(g.slice(y * W, y * W + W).join(' '));

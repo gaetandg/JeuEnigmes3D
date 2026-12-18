@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ZONE8, ZONE8_GRAND } from '../../src/puzzles/zone8.ts';
 import { ZONE9, ZONE9_GRAND } from '../../src/puzzles/zone9.ts';
-import { isSolved as slideSolved, parseSlide, solveSlide, startSlide } from '../../src/core/slide/index.ts';
+import { deadBlades, isSolved as slideSolved, parseSlide, solveSlide, startSlide } from '../../src/core/slide/index.ts';
 import { ZONE10, ZONE10_GRAND } from '../../src/puzzles/zone10.ts';
 import { parseAtlas, randomSuccess, solveAtlas } from '../../src/core/atlas/index.ts';
 import { fitsSideBySide, isSolved as mobileSolved, parseMobile, solveMobile } from '../../src/core/mobile/index.ts';
@@ -214,6 +214,9 @@ describe('zone 9 — validation des énigmes de glissade par le solveur', () => 
       expect(solveSlide(p).minMoves).toBe(def.moves);
     });
   }
+  it('aucune lame tournée vers l\'extérieur dans un coin (elle ne renverrait rien)', () => {
+    for (const def of [...ZONE9, ZONE9_GRAND]) expect(deadBlades(parseSlide(def)), def.id).toEqual([]);
+  });
   it('la difficulté monte dans l\'ensemble', () => {
     expect(ZONE9[0]!.moves).toBeLessThan(ZONE9[ZONE9.length - 1]!.moves);
   });

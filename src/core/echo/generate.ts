@@ -18,7 +18,7 @@ import type { LightPuzzleDef } from '../light/index.ts';
 import { SHAPES, checkShadow, parseShadow, shadowSearch, solveShadow, startState } from '../shadow/index.ts';
 import type { ShadowObjectDef, ShadowPuzzleDef, Wall } from '../shadow/index.ts';
 import { generateMobile } from '../mobile/index.ts';
-import { parseSlide, slide, solveSlide, startSlide } from '../slide/index.ts';
+import { cornerBlade, parseSlide, slide, solveSlide, startSlide } from '../slide/index.ts';
 import type { SlideDir, SlidePuzzleDef } from '../slide/index.ts';
 import type { MobileGenOptions, MobilePuzzleDef } from '../mobile/index.ts';
 import { generateAtlas } from '../atlas/index.ts';
@@ -521,7 +521,12 @@ export function generateSlide(rnd: Rng, tier: Tier): SlidePuzzleDef | null {
   for (let i = 0; i < T.stones; i++) g[free()] = 'ABCD'[i]!;
   for (let i = 0; i < T.pillars; i++) g[free()] = '#';
   for (let i = 0; i < T.holes; i++) g[free()] = 'x';
-  for (let i = 0; i < T.deflect; i++) g[free()] = rnd() < 0.5 ? '/' : '\\';
+  for (let i = 0; i < T.deflect; i++) {
+    const at = free();
+    const d = rnd() < 0.5 ? '/' : '\\';
+    // dans un coin, la lame est tournée vers l'intérieur (sinon elle ne renvoie rien)
+    g[at] = cornerBlade(T.w, T.h, at) ?? d;
+  }
   for (let i = 0; i < T.cracks; i++) g[free()] = '~';
   const rows: string[] = [];
   for (let y = 0; y < T.h; y++) rows.push(g.slice(y * T.w, y * T.w + T.w).join(' '));
